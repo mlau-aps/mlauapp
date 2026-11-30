@@ -41,7 +41,7 @@
   .btn:hover { background:var(--navy3); color:#fff; }
   .btn:disabled { opacity:.3; background:none; }
   .btn svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-  #strip { position:fixed; top:0; left:0; right:0; height:28px; background:var(--navy); display:none; align-items:center; padding-left:80px; }
+  #strip { position:fixed; top:0; left:0; right:0; height:28px; background:var(--navy); display:none; align-items:center; gap:2px; padding-left:80px; }
   body.collapsed #strip { display:flex; }
   #brand { padding:0 8px 0 78px; }
   #upd { display:none; margin:0 0 8px; padding:8px 10px; border-radius:8px; background:var(--accent); color:var(--navy); font-weight:600; cursor:default; }
@@ -67,7 +67,10 @@
     <nav id="list"></nav>
     <div id="foot"><div id="upd"></div><div id="status"><span id="spin"></span><span id="stxt"></span></div>⌘1–9 skift · ⌘\ sidebar · ⇧⌘O browser</div>
   </aside>
-  <div id="strip" class="drag"><button class="btn nodrag" id="tog2" title="Vis sidebar (⌘\)"><svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M6 2.5v11"/></svg></button></div>
+  <div id="strip" class="drag"><button class="btn nodrag" id="tog2" title="Vis sidebar (⌘\)"><svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M6 2.5v11"/></svg></button>
+    <button class="btn nodrag" id="back2" title="Tilbage (⌘[)"><svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg></button>
+    <button class="btn nodrag" id="fwd2" title="Frem (⌘])"><svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg></button>
+    <button class="btn nodrag" id="rel2" title="Genindlæs (⌘R)"><svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg></button></div>
 <script>
   const $ = (id) => document.getElementById(id);
   let groups = [], flat = [], active = null, loaded = new Set(), sel = -1;
@@ -106,7 +109,7 @@
   });
 
   $('tog').onclick = mlau.toggleSidebar; $('tog2').onclick = mlau.toggleSidebar;
-  $('back').onclick = mlau.back; $('fwd').onclick = mlau.forward; $('rel').onclick = mlau.reload;
+  $('back').onclick = $('back2').onclick = mlau.back; $('fwd').onclick = $('fwd2').onclick = mlau.forward; $('rel').onclick = $('rel2').onclick = mlau.reload;
 
   mlau.on('active', (id) => { active = id; loaded.add(id); render(); });
   mlau.on('collapsed', (c) => document.body.classList.toggle('collapsed', c));
@@ -115,7 +118,7 @@
     if (!n) return;
     $('status').classList.remove('err');
     $('stxt').textContent = n.loading ? 'Henter…' : '';
-    $('back').disabled = !n.canBack; $('fwd').disabled = !n.canForward;
+    $('back').disabled = $('back2').disabled = !n.canBack; $('fwd').disabled = $('fwd2').disabled = !n.canForward;
     $('spin').classList.toggle('on', n.loading);
   });
   mlau.on('error', (e) => { if (e.id !== active) return; $('status').classList.add('err'); $('stxt').textContent = 'Kunne ikke åbne ' + e.url.replace(/^https?:\/\//, '') + ' (⌘R prøv igen)'; });

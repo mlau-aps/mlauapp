@@ -42,18 +42,26 @@ function siteForUrl(u) {
   return best;
 }
 
+/** Links der åbner i ny fane: et andet M-Lau-site → skift dertil; samme site (fx kundevisning) → eget vindue; ellers browseren. */
+function openLink(url, fromId) {
+  if (!isInApp(url)) { shell.openExternal(url); return { action: 'deny' }; }
+  const target = siteForUrl(url);
+  if (target && target.id !== fromId && url.replace(/\/$/, '') === target.url.replace(/\/$/, '')) { showSite(target.id, url); return { action: 'deny' }; }
+  return { action: 'allow', overrideBrowserWindowOptions: {
+    width: 1280, height: 860, minWidth: 600, minHeight: 400, title: 'M-Lau', backgroundColor: '#ffffff', autoHideMenuBar: true,
+    webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true },
+  } };
+}
+app.on('web-contents-created', (_e, wc) => {
+  // Vinduer åbnet fra en side (fx kundevisning) får samme regler: nye faner → eget vindue, eksterne links → browseren
+  if (wc.getType() === 'window') wc.setWindowOpenHandler(({ url }) => openLink(url, null));
+});
+
 function createView(site) {
   const v = new WebContentsView({ webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, spellcheck: true } });
   v.setBackgroundColor('#ffffff');
   const wc = v.webContents;
-  wc.setWindowOpenHandler(({ url }) => {
-    if (isInApp(url)) {
-      const target = siteForUrl(url);
-      if (target && target.id !== site.id) { showSite(target.id, url); }
-      else wc.loadURL(url);
-    } else shell.openExternal(url);
-    return { action: 'deny' };
-  });
+  wc.setWindowOpenHandler(({ url }) => openLink(url, site.id));
   ['did-start-loading', 'did-stop-loading', 'did-navigate', 'did-navigate-in-page', 'page-title-updated']
     .forEach(ev => wc.on(ev, () => pushNav(site.id)));
   wc.on('did-fail-load', (_e, code, desc, url, isMain) => {
