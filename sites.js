@@ -9,7 +9,7 @@ module.exports = [
     { id: 'adgang',   name: 'Adgang',        url: 'https://login.mlau.dk/#people',    icon: '⚷' },
   ]},
   { group: 'Living', items: [
-    { id: 'living',   name: 'Living (egen)', url: 'https://living.mlau.dk',           icon: '⌂' },
+    { id: 'living',   name: 'Living (egen)', url: 'https://living.mlau.dk/admin',           icon: '⌂' },
     { id: 'mlauliving', name: 'mlauliving.dk', url: 'https://mlauliving.dk',          icon: '◇' },
     { id: 'redesign', name: 'Redesign',      url: 'https://redesign.mlau.dk',         icon: '✦' },
     { id: 'chat',     name: 'Chat',          url: 'https://chat.mlau.dk',             icon: '✉' },
