@@ -1,0 +1,45 @@
+name: Byg M-Lau til Mac
+# Hver gang version i package.json hæves og pushes til main, bygges appen og udgives som release.
+# Appen tjekker selv releases og opdaterer sig.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        id: v
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "version=$V" >> $GITHUB_OUTPUT
+          if gh release view "v$V" >/dev/null 2>&1; then echo "exists=1" >> $GITHUB_OUTPUT; else echo "exists=0" >> $GITHUB_OUTPUT; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/setup-node@v4
+        if: steps.v.outputs.exists == '0'
+        with: { node-version: 22, cache: npm }
+      - name: Byg
+        if: steps.v.outputs.exists == '0'
+        run: |
+          npm ci
+          npx electron-packager . "M-Lau" --platform=darwin --arch=arm64 --icon=icon.icns \
+            --app-bundle-id=dk.mlau.app --app-version=${{ steps.v.outputs.version }} \
+            --app-category-type=public.app-category.business --out=dist --overwrite --asar \
+            --ignore='^/dist' --ignore='^/icon.png' --ignore='^/extra.plist' --ignore='^/.github' --extend-info=extra.plist
+          APP="dist/M-Lau-darwin-arm64/M-Lau.app"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+          ditto -c -k --keepParent "$APP" M-Lau-mac.zip
+      - name: Udgiv
+        if: steps.v.outputs.exists == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.v.outputs.version }}" M-Lau-mac.zip \
+            --title "M-Lau ${{ steps.v.outputs.version }}" \
+            --notes "${{ github.event.head_commit.message || 'Manuel bygning' }}"
