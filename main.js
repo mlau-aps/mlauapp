@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const GROUPS = require('./sites');
 const updater = require('./updater');
+const updates = require('./updates');
 
 const SIDEBAR = 232;      // bredde på sidebar
 const STRIP = 28;         // smal mørk stribe til trafiklys, kun når sidebaren er skjult
@@ -84,6 +85,7 @@ function showSite(id, url) {
   win.contentView.addChildView(v);
   v.setBounds(contentBounds());
   activeId = id;
+  updates.markSeen(id);
   state.last = id; saveState(state);
   win.webContents.send('active', id);
   pushNav(id);
@@ -145,6 +147,7 @@ function createWindow() {
   win.loadFile('shell.html');
   win.webContents.on('before-input-event', (e, input) => handleKeys(e, input));
   win.on('resize', () => views.get(activeId)?.setBounds(contentBounds()));
+  win.on('focus', () => activeId && updates.markSeen(activeId));
   win.on('close', () => {
     state.bounds = win.getBounds();
     state.urls = {}; views.forEach((v, id) => { const u = v.webContents.getURL(); if (isInApp(u)) state.urls[id] = u; });
@@ -185,6 +188,11 @@ app.whenReady().then(() => {
   buildMenu();
   createWindow();
   updater.start((st) => win && !win.isDestroyed() && win.webContents.send('update', st));
+  updates.start(ses, {
+    onChange: (c) => win && !win.isDestroyed() && win.webContents.send('badges', c),
+    onOpen: (key) => { if (!win || win.isDestroyed()) createWindow(); win.show(); showSite(key); },
+    isActive: (key) => key === activeId && !!win && !win.isDestroyed() && win.isFocused(),
+  });
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); else win.show(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

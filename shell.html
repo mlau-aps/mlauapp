@@ -13,7 +13,7 @@
   .drag { -webkit-app-region:drag; }
   .nodrag { -webkit-app-region:no-drag; }
   #brand { height:46px; padding:0 14px 0 86px; display:flex; align-items:center; gap:6px; }
-  #brand .m { font-weight:800; letter-spacing:.06em; font-size:14px; }
+  #brand .m { font-weight:800; letter-spacing:.06em; font-size:14px; white-space:nowrap; }
   #brand .m span { color:var(--accent); }
   #searchwrap { padding:6px 12px 10px; }
   #search { width:100%; border:0; border-radius:8px; padding:7px 10px 7px 28px; background:var(--navy2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%238fa6b6' stroke-width='2'%3E%3Ccircle cx='6' cy='6' r='4.5'/%3E%3Cpath d='M9.5 9.5L13 13'/%3E%3C/svg%3E") no-repeat 9px center; color:#fff; font:inherit; outline:none; }
@@ -31,12 +31,15 @@
   .name { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .kbd { font-size:10.5px; color:var(--muted); }
   .item.active .kbd { color:#7f93a2; }
+  .badge { min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:#e5484d; color:#fff; font-size:11px; font-weight:700; display:grid; place-items:center; }
+  .item.active .badge { background:#e5484d; }
   .dot { width:6px; height:6px; border-radius:50%; background:var(--accent); flex:none; opacity:0; }
   .item.loaded .dot { opacity:.9; }
   .item.active .dot { opacity:0; }
   #foot { padding:10px 14px; font-size:11px; color:var(--muted); border-top:1px solid rgba(255,255,255,.07); }
 
-  #brand .nav { margin-left:auto; display:flex; gap:2px; }
+  #brand .nav { margin-left:auto; display:flex; gap:0; }
+  #brand .btn { width:22px; }
   .btn { width:24px; height:24px; border:0; background:none; border-radius:6px; display:grid; place-items:center; color:#c7d3dc; cursor:default; padding:0; }
   .btn:hover { background:var(--navy3); color:#fff; }
   .btn:disabled { opacity:.3; background:none; }
@@ -73,7 +76,7 @@
     <button class="btn nodrag" id="rel2" title="Genindlæs (⌘R)"><svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg></button></div>
 <script>
   const $ = (id) => document.getElementById(id);
-  let groups = [], flat = [], active = null, loaded = new Set(), sel = -1;
+  let groups = [], flat = [], active = null, loaded = new Set(), sel = -1, badges = {};
 
   function render() {
     const q = $('search').value.trim().toLowerCase();
@@ -87,7 +90,7 @@
         const n = flat.findIndex(f => f.id === s.id) + 1;
         const el = document.createElement('div');
         el.className = 'item' + (s.id === active ? ' active' : '') + (loaded.has(s.id) ? ' loaded' : '') + (q && idx === sel ? ' sel' : '');
-        el.innerHTML = `<div class="ico"></div><div class="name"></div><div class="dot"></div><div class="kbd">${n <= 9 ? '⌘' + n : ''}</div>`;
+        el.innerHTML = `<div class="ico"></div><div class="name"></div><div class="dot"></div>${badges[s.id] ? `<div class="badge" title="${badges[s.id]} nye opdateringer">${badges[s.id] > 99 ? '99+' : badges[s.id]}</div>` : `<div class="kbd">${n <= 9 ? '⌘' + n : ''}</div>`}`;
         el.querySelector('.ico').textContent = s.icon || '•';
         el.querySelector('.name').textContent = s.name;
         el.title = s.url;
@@ -123,6 +126,7 @@
   });
   mlau.on('error', (e) => { if (e.id !== active) return; $('status').classList.add('err'); $('stxt').textContent = 'Kunne ikke åbne ' + e.url.replace(/^https?:\/\//, '') + ' (⌘R prøv igen)'; });
 
+  mlau.on('badges', (b) => { badges = b || {}; render(); });
   mlau.on('update', (u) => {
     const el = $('upd'); el.classList.add('on'); el.classList.toggle('dl', u.state !== 'ready');
     el.textContent = u.state === 'ready' ? `Ny version ${u.version} klar – klik for at genstarte` : `Henter version ${u.version}…`;
