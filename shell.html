@@ -102,6 +102,8 @@
         el.querySelector('.name').textContent = s.name;
         el.title = s.url;
         el.onclick = (e) => { if (e.target.closest('[data-badge]')) { e.stopPropagation(); openBadge = openBadge === s.id ? null : s.id; render(); return; } go(s.id); };
+        const bd = el.querySelector('[data-badge]');
+        if (bd) bd.addEventListener('mouseenter', () => { if (openBadge !== s.id) { openBadge = s.id; render(); } });
         list.appendChild(el); visible.push(s); idx++;
         if (openBadge === s.id && (upItems[s.id] || []).length) {
           const box = document.createElement('div'); box.className = 'news';
@@ -124,6 +126,8 @@
   }
   function go(id) { $('search').value = ''; sel = -1; mlau.show(id); }
 
+  // Listen over nyt lukker igen, når musen forlader sidebarens liste
+  $('list').addEventListener('mouseleave', () => { if (openBadge) { openBadge = null; render(); } });
   $('search').addEventListener('input', () => { sel = 0; render(); });
   $('search').addEventListener('keydown', (e) => {
     const vis = render();
