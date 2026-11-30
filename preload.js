@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('mlau', {
   sites: () => ipcRenderer.invoke('sites'),
   show: (id) => ipcRenderer.send('show', id),
+  openUpdate: (id, url) => ipcRenderer.send('open-update', id, url),
   back: () => ipcRenderer.send('back'),
   forward: () => ipcRenderer.send('forward'),
   reload: () => ipcRenderer.send('reload'),

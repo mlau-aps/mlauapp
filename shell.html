@@ -33,6 +33,13 @@
   .item.active .kbd { color:#7f93a2; }
   .badge { min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:#e5484d; color:#fff; font-size:11px; font-weight:700; display:grid; place-items:center; }
   .item.active .badge { background:#e5484d; }
+  .badge { cursor:pointer; }
+  .news { margin:2px 4px 8px 38px; border-left:2px solid #e5484d; padding-left:8px; }
+  .news-it { padding:5px 6px; border-radius:6px; cursor:default; }
+  .news-it:hover { background:var(--navy3); }
+  .news-t { font-size:12px; color:#e8eef2; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .news-w { font-size:10.5px; color:var(--muted); margin-top:1px; }
+  .news-more { font-size:11px; color:var(--accent); padding:4px 6px; cursor:default; }
   .dot { width:6px; height:6px; border-radius:50%; background:var(--accent); flex:none; opacity:0; }
   .item.loaded .dot { opacity:.9; }
   .item.active .dot { opacity:0; }
@@ -76,7 +83,7 @@
     <button class="btn nodrag" id="rel2" title="Genindlæs (⌘R)"><svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg></button></div>
 <script>
   const $ = (id) => document.getElementById(id);
-  let groups = [], flat = [], active = null, loaded = new Set(), sel = -1, badges = {};
+  let groups = [], flat = [], active = null, loaded = new Set(), sel = -1, badges = {}, upItems = {}, openBadge = null;
 
   function render() {
     const q = $('search').value.trim().toLowerCase();
@@ -90,12 +97,27 @@
         const n = flat.findIndex(f => f.id === s.id) + 1;
         const el = document.createElement('div');
         el.className = 'item' + (s.id === active ? ' active' : '') + (loaded.has(s.id) ? ' loaded' : '') + (q && idx === sel ? ' sel' : '');
-        el.innerHTML = `<div class="ico"></div><div class="name"></div><div class="dot"></div>${badges[s.id] ? `<div class="badge" title="${badges[s.id]} nye opdateringer">${badges[s.id] > 99 ? '99+' : badges[s.id]}</div>` : `<div class="kbd">${n <= 9 ? '⌘' + n : ''}</div>`}`;
+        el.innerHTML = `<div class="ico"></div><div class="name"></div><div class="dot"></div>${badges[s.id] ? `<div class="badge" data-badge="${s.id}" title="Vis hvad der er nyt">${badges[s.id] > 99 ? '99+' : badges[s.id]}</div>` : `<div class="kbd">${n <= 9 ? '⌘' + n : ''}</div>`}`;
         el.querySelector('.ico').textContent = s.icon || '•';
         el.querySelector('.name').textContent = s.name;
         el.title = s.url;
-        el.onclick = () => go(s.id);
+        el.onclick = (e) => { if (e.target.closest('[data-badge]')) { e.stopPropagation(); openBadge = openBadge === s.id ? null : s.id; render(); return; } go(s.id); };
         list.appendChild(el); visible.push(s); idx++;
+        if (openBadge === s.id && (upItems[s.id] || []).length) {
+          const box = document.createElement('div'); box.className = 'news';
+          for (const it of upItems[s.id]) {
+            const a = document.createElement('div'); a.className = 'news-it';
+            const tm = (it.at || '').slice(11, 16), dd = (it.at || '').slice(0, 10);
+            const today = new Date().toLocaleDateString('sv-SE');
+            a.innerHTML = '<div class="news-t"></div><div class="news-w"></div>';
+            a.querySelector('.news-t').textContent = it.text;
+            a.querySelector('.news-w').textContent = (dd === today ? 'I dag ' : dd.split('-').reverse().slice(0, 2).join('/') + ' ') + tm;
+            a.onclick = () => { openBadge = null; mlau.openUpdate(s.id, it.url); };
+            box.appendChild(a);
+          }
+          if ((badges[s.id] || 0) > upItems[s.id].length) { const m = document.createElement('div'); m.className = 'news-more'; m.textContent = `+ ${badges[s.id] - upItems[s.id].length} flere – åbn ${s.name}`; m.onclick = () => { openBadge = null; go(s.id); }; box.appendChild(m); }
+          list.appendChild(box);
+        }
       }
     }
     return visible;
@@ -126,7 +148,7 @@
   });
   mlau.on('error', (e) => { if (e.id !== active) return; $('status').classList.add('err'); $('stxt').textContent = 'Kunne ikke åbne ' + e.url.replace(/^https?:\/\//, '') + ' (⌘R prøv igen)'; });
 
-  mlau.on('badges', (b) => { badges = b || {}; render(); });
+  mlau.on('badges', (b) => { badges = b?.counts || {}; upItems = b?.items || {}; if (openBadge && !badges[openBadge]) openBadge = null; render(); });
   mlau.on('update', (u) => {
     const el = $('upd'); el.classList.add('on'); el.classList.toggle('dl', u.state !== 'ready');
     el.textContent = u.state === 'ready' ? `Ny version ${u.version} klar – klik for at genstarte` : `Henter version ${u.version}…`;

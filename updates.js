@@ -6,7 +6,7 @@ const { app, Notification } = require('electron');
 const API = 'https://login.mlau.dk/api/';
 const EVERY = 2 * 60 * 1000;
 
-let ses = null, csrf = '', counts = {}, lastSeenLatest = {}, onChange = () => {}, onOpen = () => {}, isActive = () => false;
+let ses = null, csrf = '', counts = {}, items = {}, lastSeenLatest = {}, onChange = () => {}, onOpen = () => {}, isActive = () => false;
 
 async function call(path, body) {
   const opt = { method: body ? 'POST' : 'GET', headers: { Accept: 'application/json' } };
@@ -23,7 +23,7 @@ async function ensureCsrf() {
 
 async function markSeen(appKey) {
   if (!counts[appKey]) return;
-  delete counts[appKey];
+  delete counts[appKey]; delete items[appKey];
   publish();
   if (!(await ensureCsrf())) return;
   try { await call('updates/seen', { app: appKey }); } catch { csrf = ''; }
@@ -32,27 +32,28 @@ async function markSeen(appKey) {
 function publish() {
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   if (process.platform === 'darwin') app.dock?.setBadge(total ? String(total) : '');
-  onChange({ ...counts });
+  onChange({ counts: { ...counts }, items: { ...items } });
 }
 
 async function poll() {
   if (!(await ensureCsrf())) { counts = {}; publish(); return; }
   let r;
   try { r = await call('updates'); } catch (e) { if (e.message === '401') csrf = ''; return; }
-  const next = {};
+  const next = {}, nextItems = {};
   for (const [key, a] of Object.entries(r.apps || {})) {
     if (isActive(key)) { markSeen(key); continue; }   // står åbent: allerede set
-    next[key] = a.n;
+    next[key] = a.n; nextItems[key] = a.items || [];
     // Notifikation når der er kommet noget nyt siden sidst
     if (a.latest && a.latest !== lastSeenLatest[key] && Notification.isSupported()) {
       const first = a.items?.[0]?.text || '';
       const n = new Notification({ title: `${NAMES[key] || key}: ${a.n} ny${a.n === 1 ? '' : 'e'}`, body: first, silent: false });
-      n.on('click', () => onOpen(key));
+      const url = a.items?.[0]?.url;
+      n.on('click', () => onOpen(key, url));
       n.show();
     }
     lastSeenLatest[key] = a.latest;
   }
-  counts = next;
+  counts = next; items = nextItems;
   publish();
 }
 

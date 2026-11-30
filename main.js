@@ -158,6 +158,7 @@ function createWindow() {
 
 ipcMain.handle('sites', () => GROUPS);
 ipcMain.on('show', (_e, id) => showSite(id));
+ipcMain.on('open-update', (_e, id, url) => { if (typeof url === 'string' && isInApp(url)) showSite(id, url); else showSite(id); });
 ipcMain.on('back', () => views.get(activeId)?.webContents.navigationHistory.goBack());
 ipcMain.on('forward', () => views.get(activeId)?.webContents.navigationHistory.goForward());
 ipcMain.on('reload', () => views.get(activeId)?.webContents.reload());
@@ -190,7 +191,7 @@ app.whenReady().then(() => {
   updater.start((st) => win && !win.isDestroyed() && win.webContents.send('update', st));
   updates.start(ses, {
     onChange: (c) => win && !win.isDestroyed() && win.webContents.send('badges', c),
-    onOpen: (key) => { if (!win || win.isDestroyed()) createWindow(); win.show(); showSite(key); },
+    onOpen: (key, url) => { if (!win || win.isDestroyed()) createWindow(); win.show(); showSite(key, url); },
     isActive: (key) => key === activeId && !!win && !win.isDestroyed() && win.isFocused(),
   });
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); else win.show(); });
