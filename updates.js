@@ -5,6 +5,7 @@ const { app, Notification } = require('electron');
 
 const API = 'https://login.mlau.dk/api/';
 const EVERY = 2 * 60 * 1000;
+const OFFER_MSGS = 'https://offer.mlau.dk/beskeder.php';
 
 let ses = null, csrf = '', counts = {}, items = {}, lastSeenLatest = {}, onChange = () => {}, onOpen = () => {}, isActive = () => false;
 
@@ -53,8 +54,29 @@ async function poll() {
     }
     lastSeenLatest[key] = a.latest;
   }
+  // Kundebeskeder i Offer hentes direkte fra Offer, så klikket lander på selve beskeden
+  const ob = await offerMessages();
+  if (ob && ob.n && !isActive('offer')) {
+    next.offer = (next.offer || 0) + ob.n;
+    nextItems.offer = [...ob.items, ...(nextItems.offer || [])].slice(0, 12);
+    if (ob.latest && ob.latest !== lastSeenLatest.offerMsg && Notification.isSupported()) {
+      const it = ob.items[0];
+      const n = new Notification({ title: `Offer: ${ob.n} ${ob.n === 1 ? 'ny besked' : 'nye beskeder'} fra kunder`, body: it?.text || '', silent: false });
+      n.on('click', () => onOpen('offer', it?.url));
+      n.show();
+    }
+    lastSeenLatest.offerMsg = ob.latest;
+  }
   counts = next; items = nextItems;
   publish();
+}
+
+async function offerMessages() {
+  try {
+    const r = await ses.fetch(OFFER_MSGS, { headers: { Accept: 'application/json' } });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch { return null; }
 }
 
 const NAMES = { offer: 'Offer', drift: 'Drift', onboarding: 'Onboarding', moveout: 'Moveout', planing: 'Planing', datarum: 'Datarum' };
