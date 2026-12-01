@@ -111,7 +111,7 @@ function toggleSidebar() {
 function buildMenu() {
   const cur = () => views.get(activeId)?.webContents;
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'M-Lau', submenu: [{ role: 'about', label: 'Om M-Lau' }, { label: 'Søg efter opdateringer', click: () => updater.check() }, { type: 'separator' },
+    { label: 'M-Lau', submenu: [{ role: 'about', label: 'Om M-Lau' }, { label: 'Søg efter opdateringer', click: () => updater.check(true) }, { type: 'separator' },
       { label: 'Log ud af alle sites', click: async () => { await session.fromPartition(PARTITION).clearStorageData(); views.forEach(v => v.webContents.reload()); } },
       { type: 'separator' }, { role: 'hide', label: 'Skjul M-Lau' }, { role: 'hideOthers' }, { type: 'separator' }, { role: 'quit', label: 'Afslut M-Lau' }] },
     { label: 'Rediger', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },

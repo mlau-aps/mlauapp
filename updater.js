@@ -1,6 +1,6 @@
 // Selvopdatering: tjekker GitHub-releases for mlau-aps/mlauapp, henter ny version i baggrunden
 // og skifter appen ud, når du genstarter (eller ved næste afslutning).
-const { app, net } = require('electron');
+const { app, net, Notification } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -8,7 +8,9 @@ const { execFile, spawn } = require('child_process');
 
 const REPO = 'mlau-aps/mlauapp';
 const ASSET = 'M-Lau-mac.zip';
-const EVERY = 3 * 3600 * 1000; // tjek hver 3. time
+const EVERY = 30 * 60 * 1000;    // tjek hver halve time
+const ON_FOCUS = 10 * 60 * 1000; // og når appen kommer i forgrunden, højst hvert 10. minut
+let lastCheck = 0;
 
 let ready = null;     // { version, appPath } når en ny version ligger klar
 let busy = false;
@@ -27,15 +29,35 @@ async function json(url) {
   return r.json();
 }
 
-async function check() {
-  if (busy || ready || !app.isPackaged) return;
-  busy = true;
+function log(msg) {
+  try { fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), `${new Date().toISOString()} ${msg}\n`); } catch {}
+}
+
+/** Mac-notifikation når en ny version ligger klar; klik genstarter med den nye version. */
+function announce(version) {
+  if (!Notification.isSupported()) return;
+  const n = new Notification({ title: `M-Lau ${version} er klar`, body: 'Klik for at genstarte med den nye version.' });
+  n.on('click', () => { if (install(true)) app.exit(0); });
+  n.show();
+  if (process.platform === 'darwin') app.dock?.bounce('informational');
+}
+
+/** manual = valgt i menuen: så meldes også "nyeste version" og fejl. */
+async function check(manual = false) {
+  if (!app.isPackaged) { if (manual) notify({ state: 'latest', version: app.getVersion() }); return; }
+  if (ready) { notify({ state: 'ready', version: ready.version }); if (manual) announce(ready.version); return; }
+  if (busy) return;
+  busy = true; lastCheck = Date.now();
+  if (manual) notify({ state: 'checking' });
   try {
     const rel = await json(`https://api.github.com/repos/${REPO}/releases/latest`);
     const version = String(rel.tag_name || '').replace(/^v/, '');
-    if (!version || !newer(version, app.getVersion())) return;
     const asset = (rel.assets || []).find(a => a.name === ASSET);
-    if (!asset) return;
+    if (!version || !newer(version, app.getVersion()) || !asset) {
+      log(`ingen ny version (har ${app.getVersion()}, nyeste ${version || '?'})`);
+      if (manual) notify({ state: 'latest', version: app.getVersion() });
+      return;
+    }
     notify({ state: 'downloading', version });
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mlau-upd-'));
     const zip = path.join(dir, ASSET);
@@ -48,9 +70,12 @@ async function check() {
     await run('/usr/bin/codesign', ['--verify', '--deep', appPath]); // afvis beskadigede pakker
     await run('/usr/bin/xattr', ['-cr', appPath]).catch(() => {});
     ready = { version, appPath };
+    log(`version ${version} klar`);
     notify({ state: 'ready', version });
+    announce(version);
   } catch (e) {
-    console.error('Opdatering fejlede:', e.message);
+    log('fejl: ' + e.message);
+    notify({ state: 'error', manual });
   } finally { busy = false; }
 }
 
@@ -74,8 +99,9 @@ function install(relaunch) {
 
 function start(onStatus) {
   notify = onStatus;
-  setTimeout(check, 15 * 1000);
-  setInterval(check, EVERY);
+  setTimeout(() => check(), 15 * 1000);
+  setInterval(() => check(), EVERY);
+  app.on('browser-window-focus', () => { if (Date.now() - lastCheck > ON_FOCUS) check(); });
   app.on('will-quit', () => { if (ready) install(false); });
 }
 

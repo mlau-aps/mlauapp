@@ -153,10 +153,17 @@
   mlau.on('error', (e) => { if (e.id !== active) return; $('status').classList.add('err'); $('stxt').textContent = 'Kunne ikke åbne ' + e.url.replace(/^https?:\/\//, '') + ' (⌘R prøv igen)'; });
 
   mlau.on('badges', (b) => { badges = b?.counts || {}; upItems = b?.items || {}; if (openBadge && !badges[openBadge]) openBadge = null; render(); });
+  let updHide = null;
   mlau.on('update', (u) => {
-    const el = $('upd'); el.classList.add('on'); el.classList.toggle('dl', u.state !== 'ready');
-    el.textContent = u.state === 'ready' ? `Ny version ${u.version} klar – klik for at genstarte` : `Henter version ${u.version}…`;
+    const el = $('upd'); clearTimeout(updHide);
+    if (u.state === 'error' && !u.manual) return;   // stille fejl i baggrunden; prøves igen om lidt
+    const txt = { ready: `Ny version ${u.version} klar – klik for at genstarte`, downloading: `Henter version ${u.version}…`,
+      checking: 'Søger efter opdateringer…', latest: `Du har nyeste version (${u.version})`, error: 'Kunne ikke søge efter opdateringer – prøv igen senere' }[u.state];
+    if (!txt) return;
+    el.classList.add('on'); el.classList.toggle('dl', u.state !== 'ready');
+    el.textContent = txt;
     el.onclick = u.state === 'ready' ? mlau.installUpdate : null;
+    if (u.state === 'latest' || u.state === 'error') updHide = setTimeout(() => el.classList.remove('on'), 5000);
   });
   mlau.sites().then(g => { groups = g; flat = g.flatMap(x => x.items); render(); });
 </script>
