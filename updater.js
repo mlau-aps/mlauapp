@@ -4,7 +4,7 @@ const { app, net, Notification } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { execFile, spawn } = require('child_process');
+const { execFile, execFileSync, spawn } = require('child_process');
 
 const REPO = 'mlau-aps/mlauapp';
 const ASSET = 'M-Lau-mac.zip';
@@ -84,14 +84,36 @@ function currentBundle() { // .../M-Lau.app
 }
 
 // Skift den gamle app ud med den nye, når denne proces er lukket – og start igen hvis relaunch
+// Skift den gamle app ud med den nye. Den nye kopieres først helt på plads ved siden af (M-Lau.app.new),
+// mens appen kører; lykkes det ikke, røres den gamle ikke. Efter lukning byttes de med to hurtige omdøbninger,
+// og den gamle lægges altid tilbage, hvis noget går galt — så appen aldrig forsvinder.
 function install(relaunch) {
   if (!ready) return false;
   const target = currentBundle();
   if (!target.endsWith('.app')) return false;
+  const staged = target + '.new', old = target + '.old';
+  try {
+    fs.rmSync(staged, { recursive: true, force: true });
+    execFileSync('/usr/bin/ditto', [ready.appPath, staged]);
+    execFileSync('/usr/bin/codesign', ['--verify', '--deep', staged]);
+  } catch (e) {
+    log('kunne ikke lægge ny version klar: ' + e.message);
+    fs.rmSync(staged, { recursive: true, force: true });
+    notify({ state: 'error', manual: true });
+    return false;
+  }
+  const q = (x) => "'" + x.replace(/'/g, "'\\''") + "'";
+  const T = q(target), N = q(staged), O = q(old), L = q(path.join(app.getPath('userData'), 'update.log'));
   const sh = `
     while kill -0 ${process.pid} 2>/dev/null; do sleep 0.3; done
-    rm -rf "${target}.old" && mv "${target}" "${target}.old" && /usr/bin/ditto "${ready.appPath}" "${target}" && rm -rf "${target}.old" || { [ -d "${target}.old" ] && [ ! -d "${target}" ] && mv "${target}.old" "${target}"; }
-    ${relaunch ? `open "${target}"` : ''}`;
+    rm -rf ${O}
+    if mv ${T} ${O}; then
+      if mv ${N} ${T}; then rm -rf ${O}; echo "$(date -u +%FT%TZ) installeret ${ready.version}" >> ${L}
+      else rm -rf ${T}; mv ${O} ${T}; echo "$(date -u +%FT%TZ) fejl: kunne ikke flytte ny version på plads" >> ${L}; fi
+    else echo "$(date -u +%FT%TZ) fejl: kunne ikke flytte gammel version" >> ${L}; fi
+    [ -d ${T} ] || { [ -d ${O} ] && mv ${O} ${T}; }
+    rm -rf ${N}
+    ${relaunch ? `open ${T}` : ''}`;
   spawn('/bin/sh', ['-c', sh], { detached: true, stdio: 'ignore' }).unref();
   ready = null;
   return true;
