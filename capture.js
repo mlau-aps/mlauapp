@@ -1,0 +1,101 @@
+// "Åbn annonce og hent fotos": Offer giver et link til annoncen med #mlau-capture=<upload-adresse>.
+// Appen åbner annoncen i et almindeligt vindue, så medarbejderen ser den, og når siden er vist,
+// samles billederne (største version) og sidens indhold og sendes til boligen i Offer.
+// Ingen hentning i baggrunden: kun den annonce, en person har trykket på, og kun mens den vises.
+const { BrowserWindow, Notification, shell } = require('electron');
+
+const MAX_IMAGES = 40;
+const MAX_BYTES = 20 * 1024 * 1024;
+
+/** Upload-adressen fra linket, hvis det er en capture-link til offer.mlau.dk. */
+function parseCapture(url) {
+  const m = /#mlau-capture=([A-Za-z0-9_-]+)$/.exec(url);
+  if (!m) return null;
+  let post;
+  try { post = Buffer.from(m[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'); } catch { return null; }
+  let u; try { u = new URL(post); } catch { return null; }
+  if (u.protocol !== 'https:' || !/(^|\.)mlau\.dk$/.test(u.hostname) || u.pathname !== '/annonce_import.php') return null;   // kun til vores egen Offer
+  return { listing: url.slice(0, m.index), post };
+}
+
+// Køres inde i annoncens side: billed-adresser (største variant i srcset, og galleriet fra sidens JSON) og sidens HTML.
+const COLLECT = `(() => {
+  const s = new Set();
+  const add = (u) => { try { u = new URL(u, location.href).href; if (/^https?:/.test(u) && !/(logo|icon|sprite|avatar|favicon|\\.svg|\\.gif)/i.test(u)) s.add(u); } catch (e) {} };
+  document.querySelectorAll('meta[property="og:image"]').forEach(m => add(m.content));
+  document.querySelectorAll('img,source').forEach(i => {
+    const ss = i.srcset || i.dataset.srcset;
+    if (ss) { const p = ss.split(',').map(x => x.trim().split(/\\s+/)); p.sort((a, b) => parseInt(b[1] || 0) - parseInt(a[1] || 0)); add(p[0][0]); }
+    if (i.tagName === 'IMG' && (i.naturalWidth >= 400 || !i.complete)) add(i.currentSrc || i.src || i.dataset.src);
+  });
+  document.querySelectorAll('script').forEach(sc => {
+    const t = sc.textContent.replace(/\\\\u002F/gi, '/').replace(/\\\\\\//g, '/');
+    (t.match(/https?:\\/\\/[^"'\\s<>()\\\\]+?\\.(?:jpe?g|png|webp)(?:\\?[^"'\\s<>()\\\\]*)?/gi) || []).forEach(add);
+  });
+  return { url: location.href, html: document.documentElement.outerHTML.slice(0, 4000000), images: [...s].slice(0, 200) };
+})()`;
+
+// Samme billede i flere størrelser → én nøgle (som i Offer).
+const imgKey = (u) => u.toLowerCase().replace(/\?.*$/, '')
+  .replace(/\/(?:w|h|s|c|fit|resize|thumb|thumbnail|small|medium|large|original|full)[_=-]?\d{0,4}(?:x\d{1,4})?(?=\/)/g, '')
+  .replace(/[/_-]\d{2,4}x\d{2,4}(?=[/._-])/g, '');
+const imgSize = (u) => { let b = 0; for (const m of u.matchAll(/(\d{2,4})x(\d{2,4})/g)) b = Math.max(b, m[1] * m[2]); for (const m of u.matchAll(/[?&/_-](?:w|width|s)[=_-]?(\d{2,4})\b/gi)) b = Math.max(b, m[1] * m[1]); return b; };
+
+function banner(wc, text, ok) {
+  const css = `position:fixed;z-index:2147483647;left:50%;top:14px;transform:translateX(-50%);padding:12px 18px;border-radius:12px;font:600 14px -apple-system,system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.25);background:${ok === false ? '#B3261E' : ok ? '#1F4D36' : '#17212B'};color:#fff;max-width:80vw`;
+  return wc.executeJavaScript(`(() => { let b = document.getElementById('mlau-cap'); if (!b) { b = document.createElement('div'); b.id = 'mlau-cap'; document.documentElement.appendChild(b); } b.style.cssText = ${JSON.stringify(css)}; b.textContent = ${JSON.stringify(text)}; })()`).catch(() => {});
+}
+
+async function run(win, cap) {
+  const wc = win.webContents;
+  await banner(wc, 'M-Lau: henter billeder fra annoncen …');
+  // rul gennem siden, så billeder, der først indlæses ved visning, kommer med
+  await wc.executeJavaScript(`new Promise(r => { let y = 0; const t = setInterval(() => { y += innerHeight; scrollTo(0, y); if (y >= document.body.scrollHeight) { clearInterval(t); scrollTo(0, 0); setTimeout(r, 800); } }, 250); })`).catch(() => {});
+  const page = await wc.executeJavaScript(COLLECT);
+  const idOf = (u) => (/-id-(\d+)/.exec(u) || [])[1];
+  if (idOf(cap.listing) && idOf(page.url) !== idOf(cap.listing)) throw new Error('Annoncen er udlejet eller fjernet — portalen viser en anden side');
+  // største version af hvert billede
+  const best = new Map();
+  for (const u of page.images) { const k = imgKey(u); if (!best.has(k) || imgSize(u) > imgSize(best.get(k))) best.set(k, u); }
+  const form = new FormData();
+  form.append('url', page.url);
+  form.append('html', page.html);
+  let n = 0;
+  for (const u of best.values()) {
+    if (n >= MAX_IMAGES) break;
+    try {
+      const r = await wc.session.fetch(u, { headers: { Referer: page.url } });   // samme vindue, som medarbejderen ser
+      const type = r.headers.get('content-type') || '';
+      if (!r.ok || !/^image\//.test(type)) continue;
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (buf.length < 15000 || buf.length > MAX_BYTES) continue;   // miniaturer og ikoner springes over
+      form.append('img[]', new Blob([buf], { type }), `billede${n + 1}.${type.includes('png') ? 'png' : type.includes('webp') ? 'webp' : 'jpg'}`);
+      n++;
+    } catch {}
+  }
+  await banner(wc, `M-Lau: sender ${n} billeder til Offer …`);
+  const res = await fetch(cap.post, { method: 'POST', body: form });
+  const j = await res.json().catch(() => ({ ok: false, fejl: `Offer svarede ${res.status}` }));
+  if (!j.ok) throw new Error(j.fejl || 'Offer tog ikke imod billederne');
+  const txt = `✓ ${j.billeder} billeder lagt på boligen i Offer${j.fakta?.length ? ' · ' + j.fakta.join(', ') : ''}`;
+  await banner(wc, txt + ' — du kan lukke vinduet', true);
+  if (Notification.isSupported()) new Notification({ title: 'M-Lau Offer', body: txt }).show();
+}
+
+/** Åbn annoncen og hent fotos. Returnerer true, hvis linket var et capture-link. */
+function capture(url) {
+  const cap = parseCapture(url);
+  if (!cap) return false;
+  const win = new BrowserWindow({ width: 1200, height: 880, title: 'Annonce – henter fotos til Offer', backgroundColor: '#ffffff', autoHideMenuBar: true,
+    webPreferences: { partition: 'persist:mlau-annoncer', contextIsolation: true, sandbox: true } });   // egen session: ingen M-Lau-login på fremmede sider
+  win.webContents.setWindowOpenHandler(({ url: u }) => { shell.openExternal(u); return { action: 'deny' }; });
+  let done = false;
+  win.webContents.on('did-finish-load', () => {
+    if (done) return; done = true;
+    setTimeout(() => run(win, cap).catch(e => banner(win.webContents, 'M-Lau: ' + e.message, false)), 1500);
+  });
+  win.loadURL(cap.listing);
+  return true;
+}
+
+module.exports = { capture, parseCapture };

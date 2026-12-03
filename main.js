@@ -4,6 +4,7 @@ const fs = require('fs');
 const GROUPS = require('./sites');
 const updater = require('./updater');
 const updates = require('./updates');
+const { capture } = require('./capture');
 
 const SIDEBAR = 232;      // bredde på sidebar
 const STRIP = 28;         // smal mørk stribe til trafiklys, kun når sidebaren er skjult
@@ -45,7 +46,7 @@ function siteForUrl(u) {
 
 /** Links der åbner i ny fane: et andet M-Lau-site → skift dertil; samme site (fx kundevisning) → eget vindue; ellers browseren. */
 function openLink(url, fromId) {
-  if (!isInApp(url)) { shell.openExternal(url); return { action: 'deny' }; }
+  if (!isInApp(url)) { if (!capture(url)) shell.openExternal(url); return { action: 'deny' }; }   // "Åbn annonce og hent fotos" fra Offer
   const target = siteForUrl(url);
   if (target && target.id !== fromId && url.replace(/\/$/, '') === target.url.replace(/\/$/, '')) { showSite(target.id, url); return { action: 'deny' }; }
   return { action: 'allow', overrideBrowserWindowOptions: {
