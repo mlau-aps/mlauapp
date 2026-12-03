@@ -46,6 +46,20 @@ function banner(wc, text, ok) {
   return wc.executeJavaScript(`(() => { let b = document.getElementById('mlau-cap'); if (!b) { b = document.createElement('div'); b.id = 'mlau-cap'; document.documentElement.appendChild(b); } b.style.cssText = ${JSON.stringify(css)}; b.textContent = ${JSON.stringify(text)}; })()`).catch(() => {});
 }
 
+// Hent ét billede: først som siden selv gør (samme fane), ellers via vinduets session.
+async function getImage(wc, u) {
+  try {
+    const r = await wc.executeJavaScript(`fetch(${JSON.stringify(u)}, { credentials: 'omit' }).then(async r => r.ok ? { type: (r.headers.get('content-type') || '').split(';')[0], b64: await new Promise(ok => { r.blob().then(b => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(',')[1] || ''); f.readAsDataURL(b); }); }) } : null).catch(() => null)`);
+    if (r && /^image\//.test(r.type) && r.b64) return { type: r.type, buf: Buffer.from(r.b64, 'base64') };
+  } catch {}
+  try {
+    const r = await wc.session.fetch(u);
+    const type = (r.headers.get('content-type') || '').split(';')[0];
+    if (r.ok && /^image\//.test(type)) return { type, buf: Buffer.from(await r.arrayBuffer()) };
+  } catch {}
+  return null;
+}
+
 async function run(win, cap) {
   const wc = win.webContents;
   // vent til annoncen selv er vist (portalen kan vise et kort sikkerhedstjek først)
@@ -73,16 +87,15 @@ async function run(win, cap) {
   for (const u of urls) {
     if (files.length >= MAX_IMAGES) break;
     try {
-      const r = await wc.session.fetch(u, { headers: { Referer: page.url } });   // samme vindue, som medarbejderen ser
-      const type = (r.headers.get('content-type') || '').split(';')[0];
-      if (!r.ok || !/^image\//.test(type)) continue;
-      const buf = Buffer.from(await r.arrayBuffer());
+      const got = await getImage(wc, u);
+      if (!got) continue;
+      const { buf, type } = got;
       if (buf.length < 15000 || buf.length > MAX_BYTES) continue;   // miniaturer og ikoner springes over
       files.push({ buf, type });
       await banner(wc, `M-Lau: henter billeder fra annoncen … ${files.length}`);
     } catch {}
   }
-  if (!files.length) throw new Error(`Fandt ingen billeder på siden (${page.images.length} adresser set) — send et skærmbillede til Claude`);
+  if (!files.length) throw new Error(`Kunne ikke hente billederne (${urls.length} af ${page.images.length} adresser prøvet) — send et skærmbillede til Claude`);
   // få billeder ad gangen, så serverens grænse for én forsendelse ikke rammes
   const send = async (batch, withPage) => {
     const form = new FormData();
