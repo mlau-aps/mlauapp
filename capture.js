@@ -21,12 +21,12 @@ function parseCapture(url) {
 // Køres inde i annoncens side: billed-adresser (største variant i srcset, og galleriet fra sidens JSON) og sidens HTML.
 const COLLECT = `(() => {
   const s = new Set();
-  const add = (u) => { try { u = new URL(u, location.href).href; if (/^https?:/.test(u) && !/(logo|icon|sprite|avatar|favicon|\\.svg|\\.gif)/i.test(u)) s.add(u); } catch (e) {} };
+  const add = (u) => { try { u = new URL(u, location.href).href; if (/^https?:/.test(u) && !/(logo|icon|sprite|avatar|favicon|brand|\\.svg|\\.gif)/i.test(u) && !/[?&]fit=crop/i.test(u) && !/^data:/.test(u)) s.add(u); } catch (e) {} };
   document.querySelectorAll('meta[property="og:image"]').forEach(m => add(m.content));
   document.querySelectorAll('img,source').forEach(i => {
     const ss = i.srcset || i.dataset.srcset;
     if (ss) { const p = ss.split(',').map(x => x.trim().split(/\\s+/)); p.sort((a, b) => parseInt(b[1] || 0) - parseInt(a[1] || 0)); add(p[0][0]); }
-    if (i.tagName === 'IMG' && (i.naturalWidth >= 400 || !i.complete)) add(i.currentSrc || i.src || i.dataset.src);
+    if (i.tagName === 'IMG' && !(i.naturalWidth && i.naturalWidth < 400)) add(i.currentSrc || i.src || i.dataset.src);   // også billeder i galleriet, der endnu ikke er vist
   });
   document.querySelectorAll('script').forEach(sc => {
     const t = sc.textContent.replace(/\\\\u002F/gi, '/').replace(/\\\\\\//g, '/');
@@ -39,7 +39,7 @@ const COLLECT = `(() => {
 const imgKey = (u) => u.toLowerCase().replace(/\?.*$/, '')
   .replace(/\/(?:w|h|s|c|fit|resize|thumb|thumbnail|small|medium|large|original|full)[_=-]?\d{0,4}(?:x\d{1,4})?(?=\/)/g, '')
   .replace(/[/_-]\d{2,4}x\d{2,4}(?=[/._-])/g, '');
-const imgSize = (u) => { let b = 0; for (const m of u.matchAll(/(\d{2,4})x(\d{2,4})/g)) b = Math.max(b, m[1] * m[2]); for (const m of u.matchAll(/[?&/_-](?:w|width|s)[=_-]?(\d{2,4})\b/gi)) b = Math.max(b, m[1] * m[1]); return b; };
+const imgSize = (u) => { let b = 0; for (const m of u.matchAll(/(\d{2,4})x(\d{2,4})/g)) b = Math.max(b, m[1] * m[2]); for (const m of u.matchAll(/[?&/_-](?:w|width|h|height|s)[=_-]?(\d{2,4})\b/gi)) b = Math.max(b, m[1] * m[1]); return b; };
 
 function banner(wc, text, ok) {
   const css = `position:fixed;z-index:2147483647;left:50%;top:14px;transform:translateX(-50%);padding:12px 18px;border-radius:12px;font:600 14px -apple-system,system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.25);background:${ok === false ? '#B3261E' : ok ? '#1F4D36' : '#17212B'};color:#fff;max-width:80vw`;
@@ -48,6 +48,12 @@ function banner(wc, text, ok) {
 
 async function run(win, cap) {
   const wc = win.webContents;
+  // vent til annoncen selv er vist (portalen kan vise et kort sikkerhedstjek først)
+  for (let i = 0; i < 30; i++) {
+    const n = await wc.executeJavaScript(`[...document.images].filter(i => i.naturalWidth >= 400).length`).catch(() => 0);
+    if (n >= 1) break;
+    await new Promise(r => setTimeout(r, 1000));
+  }
   await banner(wc, 'M-Lau: henter billeder fra annoncen …');
   // rul gennem siden, så billeder, der først indlæses ved visning, kommer med
   await wc.executeJavaScript(`new Promise(r => { let y = 0; const t = setInterval(() => { y += innerHeight; scrollTo(0, y); if (y >= document.body.scrollHeight) { clearInterval(t); scrollTo(0, 0); setTimeout(r, 800); } }, 250); })`).catch(() => {});
@@ -57,26 +63,44 @@ async function run(win, cap) {
   // største version af hvert billede
   const best = new Map();
   for (const u of page.images) { const k = imgKey(u); if (!best.has(k) || imgSize(u) > imgSize(best.get(k))) best.set(k, u); }
-  const form = new FormData();
-  form.append('url', page.url);
-  form.append('html', page.html);
-  let n = 0;
-  for (const u of best.values()) {
-    if (n >= MAX_IMAGES) break;
+  // galleriet: hvis mange billeder deler samme slags adresse (fx ?h=800), tages kun dem — ikke andre annoncer og reklamer på siden
+  const kind = (u) => { try { const x = new URL(u); return x.host + '|' + [...x.searchParams.keys()].sort().join(','); } catch { return ''; } };
+  const groups = new Map();
+  for (const u of best.values()) groups.set(kind(u), (groups.get(kind(u)) || 0) + 1);
+  const [topKind, topN] = [...groups].sort((a, b) => b[1] - a[1])[0] || ['', 0];
+  const urls = [...best.values()].filter(u => topN < 3 || kind(u) === topKind);
+  const files = [];
+  for (const u of urls) {
+    if (files.length >= MAX_IMAGES) break;
     try {
       const r = await wc.session.fetch(u, { headers: { Referer: page.url } });   // samme vindue, som medarbejderen ser
-      const type = r.headers.get('content-type') || '';
+      const type = (r.headers.get('content-type') || '').split(';')[0];
       if (!r.ok || !/^image\//.test(type)) continue;
       const buf = Buffer.from(await r.arrayBuffer());
       if (buf.length < 15000 || buf.length > MAX_BYTES) continue;   // miniaturer og ikoner springes over
-      form.append('img[]', new Blob([buf], { type }), `billede${n + 1}.${type.includes('png') ? 'png' : type.includes('webp') ? 'webp' : 'jpg'}`);
-      n++;
+      files.push({ buf, type });
+      await banner(wc, `M-Lau: henter billeder fra annoncen … ${files.length}`);
     } catch {}
   }
-  await banner(wc, `M-Lau: sender ${n} billeder til Offer …`);
-  const res = await fetch(cap.post, { method: 'POST', body: form });
-  const j = await res.json().catch(() => ({ ok: false, fejl: `Offer svarede ${res.status}` }));
-  if (!j.ok) throw new Error(j.fejl || 'Offer tog ikke imod billederne');
+  if (!files.length) throw new Error(`Fandt ingen billeder på siden (${page.images.length} adresser set) — send et skærmbillede til Claude`);
+  // få billeder ad gangen, så serverens grænse for én forsendelse ikke rammes
+  const send = async (batch, withPage) => {
+    const form = new FormData();
+    form.append('url', page.url);
+    if (withPage) form.append('html', page.html);
+    batch.forEach((f, k) => form.append('img[]', new Blob([f.buf], { type: f.type }), `billede${k + 1}.${f.type.includes('png') ? 'png' : f.type.includes('webp') ? 'webp' : 'jpg'}`));
+    const res = await fetch(cap.post, { method: 'POST', body: form });
+    const j = await res.json().catch(() => ({ ok: false, fejl: `Offer svarede ${res.status}` }));
+    if (!j.ok) throw new Error(j.fejl || 'Offer tog ikke imod billederne');
+    return j;
+  };
+  let j = { billeder: 0, fakta: [] }, got = 0;
+  for (let k = 0; k < files.length; k += 4) {
+    await banner(wc, `M-Lau: sender billeder til Offer … ${Math.min(k + 4, files.length)}/${files.length}`);
+    const r = await send(files.slice(k, k + 4), k === 0);
+    got += r.billeder; if (k === 0) j = r;
+  }
+  j.billeder = got;
   const txt = `✓ ${j.billeder} billeder lagt på boligen i Offer${j.fakta?.length ? ' · ' + j.fakta.join(', ') : ''}`;
   await banner(wc, txt + ' — du kan lukke vinduet', true);
   if (Notification.isSupported()) new Notification({ title: 'M-Lau Offer', body: txt }).show();

@@ -1,6 +1,6 @@
 {
   "name": "mlau",
-  "version": "1.2.6",
+  "version": "1.2.7",
   "description": "M-Lau – alle sites i én app",
   "main": "main.js",
   "scripts": {
