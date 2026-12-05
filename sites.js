@@ -14,6 +14,10 @@ module.exports = [
     { id: 'redesign', name: 'Redesign',      url: 'https://redesign.mlau.dk',         icon: '✦' },
     { id: 'chat',     name: 'Chat',          url: 'https://chat.mlau.dk',             icon: '✉' },
   ]},
+  { group: 'Rengøring', items: [
+    { id: 'rengoering', name: 'Rengøring',     url: 'https://planing.mlau.dk/#reng',    icon: '🧹' },
+    { id: 'rent',     name: 'Kundeside (rent)', url: 'https://rent.mlau.dk',          icon: '✧' },
+  ]},
   { group: 'Drift & folk', items: [
     { id: 'planing',  name: 'Planing',       url: 'https://planing.mlau.dk',          icon: '⚒' },
     { id: 'moveout',  name: 'Moveout',       url: 'https://moveout.mlau.dk',          icon: '⇥' },
