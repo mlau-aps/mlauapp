@@ -36,7 +36,7 @@ function log(msg) {
 /** Mac-notifikation når en ny version ligger klar; klik genstarter med den nye version. */
 function announce(version) {
   if (!Notification.isSupported()) return;
-  const n = new Notification({ title: `M-Lau ${version} er klar`, body: 'Klik for at genstarte med den nye version.' });
+  const n = new Notification({ title: `M-Lau Desk ${version} er klar`, body: 'Klik for at genstarte med den nye version.' });
   n.on('click', () => { if (install(true)) app.exit(0); });
   n.show();
   if (process.platform === 'darwin') app.dock?.bounce('informational');

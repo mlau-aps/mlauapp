@@ -50,7 +50,7 @@ function openLink(url, fromId) {
   const target = siteForUrl(url);
   if (target && target.id !== fromId && url.replace(/\/$/, '') === target.url.replace(/\/$/, '')) { showSite(target.id, url); return { action: 'deny' }; }
   return { action: 'allow', overrideBrowserWindowOptions: {
-    width: 1280, height: 860, minWidth: 600, minHeight: 400, title: 'M-Lau', backgroundColor: '#ffffff', autoHideMenuBar: true,
+    width: 1280, height: 860, minWidth: 600, minHeight: 400, title: 'M-Lau Desk', backgroundColor: '#ffffff', autoHideMenuBar: true,
     webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true },
   } };
 }
@@ -112,9 +112,9 @@ function toggleSidebar() {
 function buildMenu() {
   const cur = () => views.get(activeId)?.webContents;
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'M-Lau', submenu: [{ role: 'about', label: 'Om M-Lau' }, { label: 'Søg efter opdateringer', click: () => updater.check(true) }, { type: 'separator' },
+    { label: 'M-Lau Desk', submenu: [{ role: 'about', label: 'Om M-Lau Desk' }, { label: 'Søg efter opdateringer', click: () => updater.check(true) }, { type: 'separator' },
       { label: 'Log ud af alle sites', click: async () => { await session.fromPartition(PARTITION).clearStorageData(); views.forEach(v => v.webContents.reload()); } },
-      { type: 'separator' }, { role: 'hide', label: 'Skjul M-Lau' }, { role: 'hideOthers' }, { type: 'separator' }, { role: 'quit', label: 'Afslut M-Lau' }] },
+      { type: 'separator' }, { role: 'hide', label: 'Skjul M-Lau Desk' }, { role: 'hideOthers' }, { type: 'separator' }, { role: 'quit', label: 'Afslut M-Lau Desk' }] },
     { label: 'Rediger', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
     { label: 'Vis', submenu: [
       { label: 'Genindlæs', accelerator: 'CmdOrCtrl+R', click: () => cur()?.reload() },
@@ -140,7 +140,7 @@ function buildMenu() {
 function createWindow() {
   const b = state.bounds || { width: 1440, height: 900 };
   win = new BrowserWindow({
-    ...b, minWidth: 900, minHeight: 560, title: 'M-Lau',
+    ...b, minWidth: 900, minHeight: 560, title: 'M-Lau Desk',
     titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 15 },
     backgroundColor: '#1F3A4D',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: false },
@@ -168,7 +168,7 @@ ipcMain.on('external', () => { const wc = views.get(activeId)?.webContents; wc &
 ipcMain.on('toggle-sidebar', toggleSidebar);
 ipcMain.on('update-install', () => updater.restartAndInstall());
 
-app.setName('M-Lau');
+app.setName('M-Lau'); // bevidst uændret: navnet styrer mappen med login og cookies, så alle forbliver logget ind efter skiftet til M-Lau Desk
 app.whenReady().then(() => {
   const ses = session.fromPartition(PARTITION);
   // Kamera/mikrofon (Moveout-video, tale i Planing), notifikationer, placering og udklipsholder – kun for M-Lau-domæner

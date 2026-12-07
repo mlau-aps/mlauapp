@@ -1,4 +1,4 @@
-name: Byg M-Lau til Mac
+name: Byg M-Lau Desk til Mac
 # Hver gang version i package.json hæves og pushes til main, bygges appen og udgives som release.
 # Appen tjekker selv releases og opdaterer sig.
 on:
@@ -41,5 +41,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "v${{ steps.v.outputs.version }}" M-Lau-mac.zip \
-            --title "M-Lau ${{ steps.v.outputs.version }}" \
+            --title "M-Lau Desk ${{ steps.v.outputs.version }}" \
             --notes "${{ github.event.head_commit.message || 'Manuel bygning' }}"

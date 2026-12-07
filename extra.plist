@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>NSCameraUsageDescription</key><string>M-Lau bruger kameraet til fraflytningsvideoer i Moveout.</string>
-<key>NSMicrophoneUsageDescription</key><string>M-Lau bruger mikrofonen til tale i Moveout og Planing.</string>
-<key>NSLocationWhenInUseUsageDescription</key><string>M-Lau bruger placering til adresser i Moveout.</string>
+<key>CFBundleDisplayName</key><string>M-Lau Desk</string>
+<key>CFBundleName</key><string>M-Lau Desk</string>
+<key>NSCameraUsageDescription</key><string>M-Lau Desk bruger kameraet til fraflytningsvideoer i Moveout.</string>
+<key>NSMicrophoneUsageDescription</key><string>M-Lau Desk bruger mikrofonen til tale i Moveout og Planing.</string>
+<key>NSLocationWhenInUseUsageDescription</key><string>M-Lau Desk bruger placering til adresser i Moveout.</string>
 </dict></plist>

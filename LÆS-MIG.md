@@ -1,4 +1,6 @@
-# M-Lau til Mac
+# M-Lau Desk (Mac)
+
+Programmet hedder M-Lau Desk (december 2026). "Appen" er telefonappen til beboere og kunder. Filen hedder stadig `M-Lau.app` og app-navnet internt `M-Lau`, så opdateringer og login virker uændret.
 
 Alle M-Lau-sites i én Mac-app (Electron). Sites redigeres i `sites.js`.
 
