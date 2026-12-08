@@ -171,6 +171,8 @@ ipcMain.on('update-install', () => updater.restartAndInstall());
 app.setName('M-Lau'); // bevidst uændret: navnet styrer mappen med login og cookies, så alle forbliver logget ind efter skiftet til M-Lau Desk
 app.whenReady().then(() => {
   const ses = session.fromPartition(PARTITION);
+  // Sitene genkender Desk og lader Desk-login være det primære (et "Log ud" inde i et site blokerer ikke SSO)
+  ses.setUserAgent(ses.getUserAgent() + ' MLauDesk/' + app.getVersion());
   // Kamera/mikrofon (Moveout-video, tale i Planing), notifikationer, placering og udklipsholder – kun for M-Lau-domæner
   const allowed = new Set(['media', 'notifications', 'geolocation', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen', 'mediaKeySystem']);
   ses.setPermissionRequestHandler((wc, perm, cb) => cb(allowed.has(perm) && isInApp(wc.getURL())));
