@@ -44,19 +44,18 @@ function siteForUrl(u) {
   return best;
 }
 
-/** Links der åbner i ny fane: et andet M-Lau-site → skift dertil; samme site (fx kundevisning) → eget vindue; ellers browseren. */
+/** Links der åbner i ny fane bliver i Desk: et andet M-Lau-site → skift dertil på den side; samme site → åbnes i samme visning
+ *  (tilbage-knappen / Cmd+[ fører tilbage). Kun eksterne links går til browseren. */
 function openLink(url, fromId) {
+  if (!url || url === 'about:blank') return { action: 'deny' };
   if (!isInApp(url)) { if (!capture(url)) shell.openExternal(url); return { action: 'deny' }; }   // "Åbn annonce og hent fotos" fra Offer
   const target = siteForUrl(url);
-  if (target && target.id !== fromId && url.replace(/\/$/, '') === target.url.replace(/\/$/, '')) { showSite(target.id, url); return { action: 'deny' }; }
-  return { action: 'allow', overrideBrowserWindowOptions: {
-    width: 1280, height: 860, minWidth: 600, minHeight: 400, title: 'M-Lau Desk', backgroundColor: '#ffffff', autoHideMenuBar: true,
-    webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true },
-  } };
+  const id = target ? target.id : (fromId || activeId);
+  if (id) setImmediate(() => showSite(id, url, true));
+  return { action: 'deny' };
 }
 app.on('web-contents-created', (_e, wc) => {
-  // Vinduer åbnet fra en side (fx kundevisning) får samme regler: nye faner → eget vindue, eksterne links → browseren
-  if (wc.getType() === 'window') wc.setWindowOpenHandler(({ url }) => openLink(url, null));
+  if (wc.getType() === 'window' && wc !== win?.webContents) wc.setWindowOpenHandler(({ url }) => openLink(url, null));
 });
 
 function createView(site) {
@@ -77,10 +76,10 @@ function createView(site) {
   return v;
 }
 
-function showSite(id, url) {
+function showSite(id, url, force = false) {
   const site = SITES.find(s => s.id === id); if (!site) return;
   let v = views.get(id);
-  if (!v) v = createView(site);
+  if (!v) { v = createView(site); if (force && url) v.webContents.loadURL(url); }
   else if (url) v.webContents.loadURL(url);
   if (activeId && activeId !== id) { const old = views.get(activeId); if (old) win.contentView.removeChildView(old); }
   win.contentView.addChildView(v);
