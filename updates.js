@@ -79,7 +79,7 @@ async function offerMessages() {
   } catch { return null; }
 }
 
-const NAMES = { offer: 'Offer', drift: 'Drift', onboarding: 'Onboarding', moveout: 'Moveout', planing: 'Planing', datarum: 'Datarum' };
+const NAMES = { offer: 'Offer', drift: 'Drift', onboarding: 'Onboarding', moveout: 'Moveout', planing: 'Planing', datarum: 'Datarum', sandkasse: 'Sandkasse' };
 
 function start(session, opts) {
   ses = session; onChange = opts.onChange; onOpen = opts.onOpen; isActive = opts.isActive;

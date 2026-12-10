@@ -7,6 +7,7 @@ module.exports = [
     { id: 'offer',    name: 'Offer',         url: 'https://offer.mlau.dk',            icon: '✎' },
     { id: 'radar',    name: 'Radar',         url: 'https://login.mlau.dk/radar',      icon: '◉' },
     { id: 'datarum',  name: 'Datarum',       url: 'https://login.mlau.dk/datarum',    icon: '▣' },
+    { id: 'sandkasse', name: 'Sandkasse',    url: 'https://login.mlau.dk/sandkasse',  icon: '◫' },
     { id: 'adgang',   name: 'Adgang',        url: 'https://login.mlau.dk/#people',    icon: '⚷' },
   ]},
   { group: 'Living', items: [
