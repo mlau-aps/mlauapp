@@ -7,7 +7,7 @@
 <style>
   :root { --navy:#1F3A4D; --navy2:#17303f; --navy3:#2a4a60; --ink:#1b2730; --muted:#8fa6b6; --line:#e4e8ec; --accent:#c9a45c; }
   * { box-sizing:border-box; }
-  html,body { margin:0; height:100%; font:13px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; color:var(--ink); background:#f6f7f9; overflow:hidden; user-select:none; }
+  html,body { margin:0; height:100%; font:13px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; color:var(--ink); background:var(--navy2); overflow:hidden; user-select:none; }
   #side { position:fixed; inset:0 auto 0 0; width:232px; background:var(--navy); color:#fff; display:flex; flex-direction:column; transition:transform .18s ease; }
   body.collapsed #side { transform:translateX(-232px); }
   .drag { -webkit-app-region:drag; }
@@ -51,7 +51,10 @@
   .btn:hover { background:var(--navy3); color:#fff; }
   .btn:disabled { opacity:.3; background:none; }
   .btn svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-  #strip { position:fixed; top:0; left:0; right:0; height:28px; background:var(--navy); display:none; align-items:center; gap:2px; padding-left:80px; }
+  /* Det svævende kort bag sitet (sitet selv ligger ovenpå med runde hjørner) */
+  #card { position:fixed; left:242px; top:10px; right:10px; bottom:10px; border-radius:12px; background:#fff; box-shadow:0 18px 40px rgba(0,0,0,.38), 0 3px 10px rgba(0,0,0,.22); transition:left .18s ease, top .18s ease; }
+  body.collapsed #card { left:10px; top:38px; }
+  #strip { position:fixed; top:0; left:0; right:0; height:28px; background:var(--navy2); display:none; align-items:center; gap:2px; padding-left:80px; }
   body.collapsed #strip { display:flex; }
   #brand { padding:0 8px 0 78px; }
   #upd { display:none; margin:0 0 8px; padding:8px 10px; border-radius:8px; background:var(--accent); color:var(--navy); font-weight:600; cursor:default; }
@@ -65,6 +68,7 @@
 </style>
 </head>
 <body>
+<div id="card"></div>
   <aside id="side">
     <div id="brand" class="drag"><div class="m">M-LAU<span> desk</span></div>
       <div class="nav nodrag">

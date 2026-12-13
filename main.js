@@ -7,6 +7,8 @@ const updates = require('./updates');
 const { capture } = require('./capture');
 
 const SIDEBAR = 232;      // bredde på sidebar
+const GAP = 10;           // luft omkring indholdet, så det svæver som et kort på den mørke baggrund
+const RADIUS = 12;
 const STRIP = 28;         // smal mørk stribe til trafiklys, kun når sidebaren er skjult
 const PARTITION = 'persist:mlau'; // fælles session => ét login på login.mlau.dk gælder alle sites
 
@@ -24,9 +26,23 @@ let state = loadState();
 
 function contentBounds() {
   const [w, h] = win.getContentSize();
-  const x = sidebarCollapsed ? 0 : SIDEBAR;
-  const y = sidebarCollapsed ? STRIP : 0;
-  return { x, y, width: Math.max(0, w - x), height: Math.max(0, h - y) };
+  const x = (sidebarCollapsed ? 0 : SIDEBAR) + GAP;
+  const y = (sidebarCollapsed ? STRIP : 0) + GAP;
+  return { x, y, width: Math.max(0, w - x - GAP), height: Math.max(0, h - y - GAP) };
+}
+
+/** Kortet glider blødt på plads, når man skifter site (ca. 180 ms). */
+let flyTimer = null;
+function flyIn(v) {
+  clearInterval(flyTimer);
+  const b = contentBounds(), steps = 9; let i = 0;
+  const ease = (t) => 1 - Math.pow(1 - t, 3);
+  flyTimer = setInterval(() => {
+    i++; const off = Math.round(14 * (1 - ease(i / steps)));
+    if (v.webContents.isDestroyed()) return clearInterval(flyTimer);
+    v.setBounds({ ...b, y: b.y + off });
+    if (i >= steps) clearInterval(flyTimer);
+  }, 20);
 }
 
 function navState(id) {
@@ -61,6 +77,7 @@ app.on('web-contents-created', (_e, wc) => {
 function createView(site) {
   const v = new WebContentsView({ webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, spellcheck: true } });
   v.setBackgroundColor('#ffffff');
+  if (typeof v.setBorderRadius === 'function') v.setBorderRadius(RADIUS);
   const wc = v.webContents;
   wc.setWindowOpenHandler(({ url }) => openLink(url, site.id));
   ['did-start-loading', 'did-stop-loading', 'did-navigate', 'did-navigate-in-page', 'page-title-updated']
@@ -82,8 +99,10 @@ function showSite(id, url, force = false) {
   if (!v) { v = createView(site); if (force && url) v.webContents.loadURL(url); }
   else if (url) v.webContents.loadURL(url);
   if (activeId && activeId !== id) { const old = views.get(activeId); if (old) win.contentView.removeChildView(old); }
+  const switching = activeId !== id;
   win.contentView.addChildView(v);
   v.setBounds(contentBounds());
+  if (switching) flyIn(v);
   activeId = id;
   updates.markSeen(id);
   state.last = id; saveState(state);
