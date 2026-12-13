@@ -2,6 +2,7 @@
 module.exports = [
   { group: 'Kerne', items: [
     { id: 'indbakke', name: 'Indbakke',      url: 'https://living.mlau.dk/admin/indbakke', icon: '✉' },
+    { id: 'opgaver',  name: 'Opgaver',       url: 'https://living.mlau.dk/admin/opgaver',  icon: '☑' },
     { id: 'portal',   name: 'Portal',        url: 'https://login.mlau.dk',            icon: '◎' },
     { id: 'drift',    name: 'Drift',         url: 'https://drift.mlau.dk',            icon: '▤' },
     { id: 'offer',    name: 'Offer',         url: 'https://offer.mlau.dk',            icon: '✎' },
