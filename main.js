@@ -98,6 +98,11 @@ function showSite(id, url, force = false) {
   let v = views.get(id);
   if (!v) { v = createView(site); if (force && url) v.webContents.loadURL(url); }
   else if (url) v.webContents.loadURL(url);
+  else {   // et site, der er havnet på et andet sites side (eller klik på det aktive site igen) → tilbage til sitets egen forside
+    const cur = v.webContents.getURL();
+    let own = true; try { own = new URL(cur).host === new URL(site.url).host; } catch {}
+    if (!own || activeId === id) v.webContents.loadURL(site.url);
+  }
   if (activeId && activeId !== id) { const old = views.get(activeId); if (old) win.contentView.removeChildView(old); }
   const switching = activeId !== id;
   win.contentView.addChildView(v);
