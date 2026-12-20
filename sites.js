@@ -2,7 +2,7 @@
 // Gruppen "Hoved" vises altid i menuen. Grupper med more: true ligger under "Flere sites", som kan foldes ud.
 module.exports = [
   { group: 'Hoved', items: [
-    { id: 'indbakke', name: 'Indbakke',      url: 'https://living.mlau.dk/admin/indbakke' },
+    { id: 'indbakke', name: 'Index',         url: 'https://living.mlau.dk/admin/indbakke' },
     { id: 'portal',   name: 'Portal',        url: 'https://login.mlau.dk' },
     { id: 'drift',    name: 'Drift',         url: 'https://drift.mlau.dk' },
     { id: 'offer',    name: 'Offer',         url: 'https://offer.mlau.dk' },
