@@ -78,8 +78,8 @@ app.on('web-contents-created', (_e, wc) => {
 /** Sites bygget på Filament (Living, Housing admin) har en topmenu. I Desk flyttes den ind i venstremenuen:
  *  punkterne læses fra sitet, topmenuen skjules, og Desk viser dem under sitet i sidebaren. */
 const SUBNAV_JS = `(() => {
-  const bar = document.querySelector('.fi-topbar'); if (!bar) return null;
-  const nav = bar.querySelector('.fi-topbar-nav-groups') || bar.querySelector('nav'); if (!nav) return null;
+  const bar = document.querySelector('.fi-topbar');
+  const nav = bar ? (bar.querySelector('.fi-topbar-nav-groups') || bar.querySelector('nav')) : document.querySelector('[data-desk-nav]'); if (!nav) return null;
   const txt = (el) => (el && el.textContent || '').replace(/\\s+/g, ' ').trim();
   const groups = []; const byLabel = {};
   const put = (label, item) => { if (!byLabel[label]) { byLabel[label] = { label, items: [] }; groups.push(byLabel[label]); } if (!byLabel[label].items.some(i => i.url === item.url)) byLabel[label].items.push(item); };
@@ -90,8 +90,8 @@ const SUBNAV_JS = `(() => {
     const badgeEl = a.querySelector('.fi-badge');
     const label = txt(a.querySelector('.fi-dropdown-list-item-label, .fi-topbar-item-label')) || txt(a).replace(txt(badgeEl), '').trim(); if (!label) return;
     const dd = a.closest('.fi-dropdown');
-    const group = dd ? txt(dd.querySelector('.fi-dropdown-trigger')) : '';
-    const active = a.getAttribute('aria-current') === 'page' || a.classList.contains('fi-active') || (!dd && !!a.closest('.fi-active')) || url.split('?')[0] === here;
+    const group = dd ? txt(dd.querySelector('.fi-dropdown-trigger')) : (a.closest('[data-desk-group]') ? a.closest('[data-desk-group]').getAttribute('data-desk-group') : '');
+    const active = a.getAttribute('aria-current') === 'page' || a.classList.contains('fi-active') || a.classList.contains('on') || (!dd && !!a.closest('.fi-active')) || url.split('?')[0] === here;
     put(group, { label, url, active, badge: txt(badgeEl) });
   });
   if (!groups.length) return null;
@@ -118,7 +118,7 @@ function createView(site) {
   });
   wc.on('before-input-event', (e, input) => handleKeys(e, input));
   // App-skifteren (login.mlau.dk/switcher.js) er overflødig her – appen har sin egen sidebar
-  wc.on('dom-ready', () => { wc.insertCSS('mlau-apps{display:none!important}.fi-topbar .fi-topbar-nav-groups{display:none!important}').catch(() => {}); readSubnav(site.id, wc); });
+  wc.on('dom-ready', () => { wc.insertCSS('mlau-apps{display:none!important}.fi-topbar .fi-topbar-nav-groups,[data-desk-nav]{display:none!important}').catch(() => {}); readSubnav(site.id, wc); });
   wc.on('did-navigate-in-page', () => setTimeout(() => readSubnav(site.id, wc), 400));
   // En husket side, der ikke findes mere (fx en slettet bolig), sender til sitets forside i stedet for en fejlside
   let restoring = !!state.urls?.[site.id];
