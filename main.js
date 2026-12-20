@@ -26,7 +26,7 @@ let state = loadState();
 
 function contentBounds(side) {
   const [w, h] = win.getContentSize();
-  const x = (side ?? (sidebarCollapsed ? RAIL : SIDEBAR)) + GAP;
+  const x = (side ?? curSide) + GAP;
   const y = GAP;
   return { x, y, width: Math.max(0, w - x - GAP), height: Math.max(0, h - y - GAP) };
 }
@@ -126,20 +126,42 @@ function handleKeys(e, input) {
   else if (k === ']') { views.get(activeId)?.webContents.navigationHistory.goForward(); e.preventDefault(); }
 }
 
-/** Menuen glider ind/ud (ca. 250 ms), og sitet følger med, så de flugter hele vejen. */
-let slideTimer = null;
-function toggleSidebar() {
-  sidebarCollapsed = !sidebarCollapsed;
-  state.collapsed = sidebarCollapsed; saveState(state);
+/** Menuen er dynamisk:
+ *  - smalt vindue (< NARROW px) → foldet ind til ikoner automatisk; bredt igen → foldet ud
+ *  - mus over den foldede menu → den glider ud, og ind igen når musen går
+ *  - knappen / ⌘\ låser den åben eller lukket (gemmes) */
+const NARROW = 1100;
+let userCollapsed = false, narrow = false, narrowOverride = false, hoverOpen = false, curSide = SIDEBAR, slideTimer = null;
+const isCollapsed = () => (userCollapsed || (narrow && !narrowOverride)) && !hoverOpen;
+function applyLayout(animate = true) {
+  sidebarCollapsed = isCollapsed();
   win.webContents.send('collapsed', sidebarCollapsed);
   clearInterval(slideTimer); clearInterval(flyTimer);
-  const from = sidebarCollapsed ? SIDEBAR : RAIL, to = sidebarCollapsed ? RAIL : SIDEBAR, steps = 12; let i = 0;
-  const ease = (t) => 1 - Math.pow(1 - t, 3);
+  const from = curSide, to = sidebarCollapsed ? RAIL : SIDEBAR;
+  if (!animate || from === to) { curSide = to; views.get(activeId)?.setBounds(contentBounds(to)); return; }
+  const steps = 12; let i = 0; const ease = (t) => 1 - Math.pow(1 - t, 3);
   slideTimer = setInterval(() => {
-    i++; const v = views.get(activeId);
-    if (v && !v.webContents.isDestroyed()) v.setBounds(contentBounds(Math.round(from + (to - from) * ease(i / steps))));
+    i++; curSide = Math.round(from + (to - from) * ease(i / steps));
+    const v = views.get(activeId);
+    if (v && !v.webContents.isDestroyed()) v.setBounds(contentBounds(curSide));
     if (i >= steps) clearInterval(slideTimer);
   }, 20);
+}
+function toggleSidebar() {
+  hoverOpen = false;
+  if (isCollapsed()) { userCollapsed = false; if (narrow) narrowOverride = true; }
+  else { userCollapsed = true; narrowOverride = false; }
+  state.collapsed = userCollapsed; saveState(state);
+  applyLayout();
+}
+function setHover(on) {
+  if (on && !isCollapsed()) return;           // allerede åben
+  if (!on && !hoverOpen) return;
+  hoverOpen = !!on; applyLayout();
+}
+function checkNarrow() {
+  const n = win.getContentSize()[0] < NARROW;
+  if (n !== narrow) { narrow = n; narrowOverride = false; applyLayout(); }
 }
 
 function buildMenu() {
@@ -180,14 +202,14 @@ function createWindow() {
   });
   win.loadFile('shell.html');
   win.webContents.on('before-input-event', (e, input) => handleKeys(e, input));
-  win.on('resize', () => views.get(activeId)?.setBounds(contentBounds()));
+  win.on('resize', () => { checkNarrow(); views.get(activeId)?.setBounds(contentBounds()); });
   win.on('focus', () => activeId && updates.markSeen(activeId));
   win.on('close', () => {
     state.bounds = win.getBounds();
     state.urls = {}; views.forEach((v, id) => { const u = v.webContents.getURL(); if (isInApp(u)) state.urls[id] = u; });
     saveState(state);
   });
-  sidebarCollapsed = !!state.collapsed;
+  userCollapsed = !!state.collapsed; narrow = win.getContentSize()[0] < NARROW; sidebarCollapsed = isCollapsed(); curSide = sidebarCollapsed ? RAIL : SIDEBAR;
   win.webContents.once('did-finish-load', () => { win.webContents.send('collapsed', sidebarCollapsed); showSite(SITES.some(s => s.id === state.last) ? state.last : 'portal'); });
 }
 
@@ -200,6 +222,7 @@ ipcMain.on('reload', () => views.get(activeId)?.webContents.reload());
 ipcMain.on('home', () => { const s = SITES.find(x => x.id === activeId); s && views.get(activeId)?.webContents.loadURL(s.url); });
 ipcMain.on('external', () => { const wc = views.get(activeId)?.webContents; wc && shell.openExternal(wc.getURL()); });
 ipcMain.on('toggle-sidebar', toggleSidebar);
+ipcMain.on('sidebar-hover', (_e, on) => setHover(on));
 ipcMain.on('update-install', () => updater.restartAndInstall());
 
 app.setName('M-Lau'); // bevidst uændret: navnet styrer mappen med login og cookies, så alle forbliver logget ind efter skiftet til M-Lau Desk

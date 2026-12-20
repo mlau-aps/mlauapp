@@ -10,5 +10,6 @@ contextBridge.exposeInMainWorld('mlau', {
   external: () => ipcRenderer.send('external'),
   installUpdate: () => ipcRenderer.send('update-install'),
   toggleSidebar: () => ipcRenderer.send('toggle-sidebar'),
+  hover: (on) => ipcRenderer.send('sidebar-hover', !!on),
   on: (ch, fn) => ipcRenderer.on(ch, (_e, d) => fn(d)),
 });

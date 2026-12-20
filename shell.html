@@ -234,7 +234,12 @@
     else if (e.key === 'Escape') { $('search').value = ''; sel = -1; render(); $('search').blur(); }
   });
 
-  $('tog').onclick = mlau.toggleSidebar;
+  $('tog').onclick = () => { peeking = false; mlau.toggleSidebar(); };
+  // Mus over den foldede menu: glid ud efter et kort øjeblik, og ind igen når musen går
+  let hoverT = null, peeking = false;
+  $('side').addEventListener('mouseenter', () => { clearTimeout(hoverT); if (collapsed()) hoverT = setTimeout(() => { peeking = true; mlau.hover(true); }, 300); });
+  $('side').addEventListener('mouseleave', () => { clearTimeout(hoverT); if (peeking && document.activeElement !== $('search')) hoverT = setTimeout(() => { peeking = false; mlau.hover(false); }, 250); });
+  $('search').addEventListener('blur', () => { if (peeking && !$('side').matches(':hover')) { peeking = false; mlau.hover(false); } });
   $('searchbtn').onclick = () => { mlau.toggleSidebar(); setTimeout(() => $('search').focus(), 260); };
   $('back').onclick = $('back2').onclick = mlau.back; $('fwd').onclick = mlau.forward; $('rel').onclick = $('rel2').onclick = mlau.reload;
 
