@@ -109,6 +109,12 @@
   .sub details > summary::after { content:'›'; color:#9aa3ab; transition:transform .15s; }
   .sub details[open] > summary::after { transform:rotate(90deg); }
   .sub details a { padding-left:20px; }
+  .subtog { width:26px; height:26px; border:0; background:none; border-radius:8px; display:grid; place-items:center; color:#9aa3ab; cursor:default; padding:0; flex:none; margin-right:-6px; }
+  .subtog:hover { background:rgba(0,0,0,.06); color:var(--navy); }
+  .item.active .subtog { color:#c9d5df; } .item.active .subtog:hover { background:rgba(255,255,255,.12); color:#fff; }
+  .subtog svg { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; transition:transform .18s; }
+  .subtog.open svg { transform:rotate(90deg); }
+  body.collapsed .subtog { display:none; }
   .sub a .sb { margin-left:auto; min-width:18px; height:18px; padding:0 6px; border-radius:9px; background:var(--cream); color:var(--navy); font-size:11px; font-weight:700; display:grid; place-items:center; flex:none; }
   @media (prefers-reduced-motion: reduce) { #side, #card, #more .chev { transition:none; } }
 </style>
@@ -170,7 +176,8 @@
   const svg = (id) => `<svg viewBox="0 0 24 24"><path d="${ICONS[id] || 'M12 3a9 9 0 1 0 .01 0z'}"/></svg>`;
 
   let groups = [], flat = [], active = null, loaded = new Set(), sel = -1, badges = {}, upItems = {}, openBadge = null;
-  let subnav = {}, subOpen = JSON.parse(localStorage.getItem('subOpen') || '{}');
+  let subnav = {}, subOpen = JSON.parse(localStorage.getItem('subOpen') || '{}'), subShown = JSON.parse(localStorage.getItem('subShown') || '{}');
+  const subVisible = (id) => !!subnav[id] && (subShown[id] ?? (id === active));
   let moreOpen = localStorage.getItem('moreOpen') === '1';
   const collapsed = () => document.body.classList.contains('collapsed');
 
@@ -179,10 +186,12 @@
     const el = document.createElement('div');
     el.className = 'item' + (small ? ' small' : '') + (s.id === active ? ' active' : '') + (loaded.has(s.id) ? ' loaded' : '') + (q && idx === sel ? ' sel' : '');
     const b = badges[s.id];
-    el.innerHTML = `<div class="dot"></div><div class="ico">${svg(s.id)}</div><div class="name"></div>${b ? `<div class="badge" data-badge="${s.id}" title="Vis hvad der er nyt">${b > 99 ? '99+' : b}</div>` : `<div class="kbd">${n <= 9 ? '⌘' + n : ''}</div>`}`;
+    const tog = subnav[s.id] ? `<button class="subtog${subVisible(s.id) ? ' open' : ''}" data-subtog="1" title="Vis/skjul underpunkter" aria-label="Vis eller skjul underpunkter for ${s.name}" aria-expanded="${subVisible(s.id)}"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>` : '';
+    el.innerHTML = `<div class="dot"></div><div class="ico">${svg(s.id)}</div><div class="name"></div>${b ? `<div class="badge" data-badge="${s.id}" title="Vis hvad der er nyt">${b > 99 ? '99+' : b}</div>` : (tog ? '' : `<div class="kbd">${n <= 9 ? '⌘' + n : ''}</div>`)}${tog}`;
     el.querySelector('.name').textContent = s.name;
     el.title = s.name;
     el.onclick = (e) => {
+      if (e.target.closest('[data-subtog]')) { e.stopPropagation(); subShown[s.id] = !subVisible(s.id); localStorage.setItem('subShown', JSON.stringify(subShown)); render(); return; }
       if (e.target.closest('[data-badge]')) { e.stopPropagation(); if (collapsed()) mlau.toggleSidebar(); openBadge = openBadge === s.id ? null : s.id; render(); return; }
       go(s.id);
     };
@@ -227,7 +236,7 @@
     const match = (g, s) => !q || s.name.toLowerCase().includes(q) || s.url.toLowerCase().includes(q) || g.group.toLowerCase().includes(q);
     const add = (s, small) => {
       list.appendChild(itemEl(s, small, idx, q)); visible.push(s); idx++;
-      if (!q && s.id === active && subnav[s.id] && !collapsed()) list.appendChild(subEl(s));
+      if (!q && subVisible(s.id) && !collapsed()) list.appendChild(subEl(s));
       if (openBadge === s.id && (upItems[s.id] || []).length && !collapsed()) list.appendChild(newsEl(s));
     };
     // Hovedmenuen
