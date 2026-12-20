@@ -142,8 +142,8 @@ const SUBNAV_JS = `(() => {
   nav.querySelectorAll('a[href]').forEach((a) => {
     const href = a.getAttribute('href'); if (!href || href === '#' || href.startsWith('javascript')) return;
     let url; try { url = new URL(href, location.href).href; } catch (e) { return; }
-    const badgeEl = a.querySelector('.fi-badge');
-    const label = txt(a.querySelector('.fi-dropdown-list-item-label, .fi-topbar-item-label')) || txt(a).replace(txt(badgeEl), '').trim(); if (!label) return;
+    const badgeEl = a.querySelector('.fi-badge, .nav-badge');
+    const label = txt(a.querySelector('.fi-dropdown-list-item-label, .fi-topbar-item-label, :scope > b')) || txt(a).replace(txt(badgeEl), '').trim(); if (!label) return;
     const dd = a.closest('.fi-dropdown');
     const group = dd ? txt(dd.querySelector('.fi-dropdown-trigger')) : (a.closest('[data-desk-group]') ? a.closest('[data-desk-group]').getAttribute('data-desk-group') : '');
     const active = a.getAttribute('aria-current') === 'page' || a.classList.contains('fi-active') || a.classList.contains('on') || (!dd && !!a.closest('.fi-active')) || url.split('?')[0] === here;
