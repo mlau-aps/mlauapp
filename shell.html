@@ -96,6 +96,20 @@
   #card { position:fixed; left:calc(var(--open) + 12px); top:12px; right:12px; bottom:12px; border-radius:20px; background:#fff; box-shadow:0 1px 2px rgba(31,58,77,.05), 0 14px 34px rgba(31,58,77,.08); transition:left .25s cubic-bezier(.2,.8,.2,1); }
   body.collapsed #card { left:calc(var(--rail) + 12px); }
   #topdrag { position:fixed; top:0; left:0; right:0; height:12px; }
+
+  /* Undermenu: et sites egen menu (fx Livings topmenu) vist under sitet, når det er aktivt */
+  .sub { margin:2px 0 8px 22px; padding-left:14px; border-left:1.5px solid var(--line); }
+  body.collapsed .sub { display:none; }
+  .sub a { display:flex; align-items:center; height:32px; padding:0 10px; border-radius:10px; color:#56626c; font-size:13.5px; text-decoration:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:default; }
+  .sub a:hover { background:var(--hover); color:var(--navy); }
+  .sub a.on { background:var(--cream); color:var(--navy); font-weight:650; }
+  .sub details > summary { list-style:none; display:flex; align-items:center; justify-content:space-between; height:32px; padding:0 10px; border-radius:10px; font-size:13.5px; font-weight:600; color:var(--navy); cursor:default; }
+  .sub details > summary::-webkit-details-marker { display:none; }
+  .sub details > summary:hover { background:var(--hover); }
+  .sub details > summary::after { content:'›'; color:#9aa3ab; transition:transform .15s; }
+  .sub details[open] > summary::after { transform:rotate(90deg); }
+  .sub details a { padding-left:20px; }
+  .sub a .sb { margin-left:auto; min-width:18px; height:18px; padding:0 6px; border-radius:9px; background:var(--cream); color:var(--navy); font-size:11px; font-weight:700; display:grid; place-items:center; flex:none; }
   @media (prefers-reduced-motion: reduce) { #side, #card, #more .chev { transition:none; } }
 </style>
 </head>
@@ -156,6 +170,7 @@
   const svg = (id) => `<svg viewBox="0 0 24 24"><path d="${ICONS[id] || 'M12 3a9 9 0 1 0 .01 0z'}"/></svg>`;
 
   let groups = [], flat = [], active = null, loaded = new Set(), sel = -1, badges = {}, upItems = {}, openBadge = null;
+  let subnav = {}, subOpen = JSON.parse(localStorage.getItem('subOpen') || '{}');
   let moreOpen = localStorage.getItem('moreOpen') === '1';
   const collapsed = () => document.body.classList.contains('collapsed');
 
@@ -191,6 +206,20 @@
     return box;
   }
 
+  function subEl(s) {
+    const box = document.createElement('div'); box.className = 'sub';
+    const link = (it) => { const a = document.createElement('a'); a.textContent = it.label; if (it.badge) { const b = document.createElement('span'); b.className = 'sb'; b.textContent = it.badge; a.appendChild(b); } a.title = it.label; if (it.active) a.className = 'on'; a.onclick = (e) => { e.preventDefault(); mlau.openUpdate(s.id, it.url); }; return a; };
+    for (const g of subnav[s.id]) {
+      if (!g.label) { g.items.forEach(it => box.appendChild(link(it))); continue; }
+      const d = document.createElement('details'); const key = s.id + '|' + g.label;
+      d.open = g.items.some(it => it.active) || !!subOpen[key];
+      const sm = document.createElement('summary'); sm.textContent = g.label; d.appendChild(sm);
+      d.addEventListener('toggle', () => { subOpen[key] = d.open; localStorage.setItem('subOpen', JSON.stringify(subOpen)); });
+      g.items.forEach(it => d.appendChild(link(it)));
+      box.appendChild(d);
+    }
+    return box;
+  }
   function render() {
     const q = $('search').value.trim().toLowerCase();
     const list = $('list'); list.innerHTML = '';
@@ -198,6 +227,7 @@
     const match = (g, s) => !q || s.name.toLowerCase().includes(q) || s.url.toLowerCase().includes(q) || g.group.toLowerCase().includes(q);
     const add = (s, small) => {
       list.appendChild(itemEl(s, small, idx, q)); visible.push(s); idx++;
+      if (!q && s.id === active && subnav[s.id] && !collapsed()) list.appendChild(subEl(s));
       if (openBadge === s.id && (upItems[s.id] || []).length && !collapsed()) list.appendChild(newsEl(s));
     };
     // Hovedmenuen
@@ -260,6 +290,7 @@
   });
   mlau.on('error', (e) => { if (e.id !== active) return; $('status').classList.add('err'); $('stxt').textContent = 'Kunne ikke åbne ' + e.url.replace(/^https?:\/\//, '') + ' (⌘R prøv igen)'; });
 
+  mlau.on('subnav', (n) => { if (!n) return; if (n.groups) subnav[n.id] = n.groups; else delete subnav[n.id]; render(); });
   mlau.on('badges', (b) => { badges = b?.counts || {}; upItems = b?.items || {}; if (openBadge && !badges[openBadge]) openBadge = null; render(); });
   let updHide = null;
   mlau.on('update', (u) => {
