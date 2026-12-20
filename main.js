@@ -30,18 +30,46 @@ function contentBounds(side) {
   const [w, h] = win.getContentSize();
   const x = (side ?? curSide) + GAP;
   const y = GAP;
-  const right = ellaOpen ? ELLA_W + GAP : 0;
-  return { x, y, width: Math.max(0, w - x - GAP - right), height: Math.max(0, h - y - GAP) };
+  return { x, y, width: Math.max(0, w - x - GAP), height: Math.max(0, h - y - GAP) };
 }
 
 /** Ella (Drifts assistent) som panel fra højre, ved siden af det site man arbejder i. ⌘J åbner og lukker. */
-let ellaOpen = false, ellaView = null;
-function ellaBounds() { const [w, h] = win.getContentSize(); return { x: w - ELLA_W - GAP, y: GAP, width: ELLA_W, height: Math.max(0, h - 2 * GAP) }; }
+let ellaOpen = false, ellaView = null, ellaRect = null;
+/** Ella svæver over sitet: flyt ved at trække i toppen, ændr størrelse i hjørnet. Placeringen huskes og holdes inden for vinduet. */
+function ellaBounds() {
+  const [w, h] = win.getContentSize();
+  const r = ellaRect || state.ellaRect || { width: ELLA_W, height: 620, right: 28, bottom: 28 };
+  const width = Math.min(Math.max(320, r.width), w - 2 * GAP), height = Math.min(Math.max(360, r.height), h - 2 * GAP);
+  let x = r.x ?? (w - width - (r.right ?? 28)), y = r.y ?? (h - height - (r.bottom ?? 28));
+  x = Math.min(Math.max(GAP, x), w - width - GAP); y = Math.min(Math.max(GAP, y), h - height - GAP);
+  return { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) };
+}
+function setEllaRect(b) { ellaRect = b; ellaView?.setBounds(ellaBounds()); }
+const ELLA_CSS = `.cp{border:1px solid #e3dfd6!important;border-radius:20px!important}
+.cp-head{-webkit-app-region:no-drag;cursor:grab;user-select:none}.cp-head:active{cursor:grabbing}
+.cp [data-close]{display:inline-flex!important}
+#desk-grip{position:fixed;right:2px;bottom:2px;width:18px;height:18px;cursor:nwse-resize;z-index:99;background:linear-gradient(135deg,transparent 50%,#c9c3b6 50%,#c9c3b6 58%,transparent 58%,transparent 70%,#c9c3b6 70%,#c9c3b6 78%,transparent 78%)}`;
+const ELLA_JS = `(() => {
+  if (window.__deskElla) return; window.__deskElla = 1;
+  const head = document.querySelector('.cp-head');
+  const drag = (el, fn) => el && el.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    e.preventDefault(); let x = e.screenX, y = e.screenY; el.setPointerCapture(e.pointerId);
+    const mv = (ev) => { const dx = ev.screenX - x, dy = ev.screenY - y; x = ev.screenX; y = ev.screenY; if (dx || dy) fn(dx, dy); };
+    const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); deskElla.done(); };
+    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up);
+  });
+  drag(head, (dx, dy) => deskElla.move(dx, dy));
+  const g = document.createElement('div'); g.id = 'desk-grip'; g.title = 'Træk for at ændre størrelse'; document.body.appendChild(g);
+  drag(g, (dx, dy) => deskElla.resize(dx, dy));
+  const c = document.querySelector('.cp [data-close]'); if (c) c.addEventListener('click', (e) => { e.stopImmediatePropagation(); deskElla.close(); }, true);
+})()`;
 function toggleElla(force) {
   ellaOpen = typeof force === 'boolean' ? force : !ellaOpen;
   if (ellaOpen) {
     if (!ellaView) {
-      ellaView = new WebContentsView({ webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, spellcheck: true } });
+      ellaView = new WebContentsView({ webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, spellcheck: true, preload: path.join(__dirname, 'ella-preload.js') } });
+      ellaView.webContents.on('dom-ready', () => { ellaView.webContents.insertCSS(ELLA_CSS).catch(() => {}); ellaView.webContents.executeJavaScript(ELLA_JS).catch(() => {}); });
       ellaView.setBackgroundColor('#ffffff');
       if (typeof ellaView.setBorderRadius === 'function') ellaView.setBorderRadius(RADIUS);
       ellaView.webContents.setWindowOpenHandler(({ url }) => openLink(url, null));
@@ -55,7 +83,6 @@ function toggleElla(force) {
     win.contentView.removeChildView(ellaView);
     views.get(activeId)?.webContents.focus();
   }
-  views.get(activeId)?.setBounds(contentBounds());
   win.webContents.send('ella', ellaOpen);
 }
 
@@ -173,6 +200,7 @@ function showSite(id, url, force = false) {
   const switching = activeId !== id;
   win.contentView.addChildView(v);
   v.setBounds(contentBounds());
+  if (ellaOpen && ellaView) win.contentView.addChildView(ellaView);   // Ella svæver altid øverst
   if (switching) flyIn(v);
   activeId = id;
   updates.markSeen(id);
@@ -291,6 +319,9 @@ ipcMain.on('home', () => { const s = SITES.find(x => x.id === activeId); s && vi
 ipcMain.on('external', () => { const wc = views.get(activeId)?.webContents; wc && shell.openExternal(wc.getURL()); });
 ipcMain.on('toggle-sidebar', toggleSidebar);
 ipcMain.on('toggle-ella', () => toggleElla());
+ipcMain.on('ella-move', (_e, dx, dy) => { const b = ellaBounds(); setEllaRect({ x: b.x + dx, y: b.y + dy, width: b.width, height: b.height }); });
+ipcMain.on('ella-resize', (_e, dw, dh) => { const b = ellaBounds(); setEllaRect({ x: b.x, y: b.y, width: b.width + dw, height: b.height + dh }); });
+ipcMain.on('ella-done', () => { const b = ellaBounds(); const [w, h] = win.getContentSize(); state.ellaRect = { width: b.width, height: b.height, right: w - b.x - b.width, bottom: h - b.y - b.height }; ellaRect = null; saveState(state); });
 ipcMain.on('sidebar-hover', (_e, on) => setHover(on));
 ipcMain.on('update-install', () => updater.restartAndInstall());
 
