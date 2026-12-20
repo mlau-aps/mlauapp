@@ -2,135 +2,228 @@
 <html lang="da">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:">
 <title>M-Lau Desk</title>
 <style>
-  :root { --navy:#1F3A4D; --navy2:#17303f; --navy3:#2a4a60; --ink:#1b2730; --muted:#8fa6b6; --line:#e4e8ec; --accent:#c9a45c; }
+  /* Samme design som kunderummet på offer.mlau.dk: varm lys baggrund, hvid ikon-menu, navy aktiv knap med guldkant */
+  :root { --navy:#1F3A4D; --gold:#d4a548; --gold2:#d9a441; --cream:#f3ead3; --bg:#efede8; --ink:#1F3A4D; --muted:#6f7a84; --line:#e6e3dc; --hover:#f3f1ec; --open:248px; --rail:84px; }
   * { box-sizing:border-box; }
-  html,body { margin:0; height:100%; font:13px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; color:var(--ink); background:var(--navy2); overflow:hidden; user-select:none; }
-  #side { position:fixed; inset:0 auto 0 0; width:232px; background:var(--navy); color:#fff; display:flex; flex-direction:column; transition:transform .18s ease; }
-  body.collapsed #side { transform:translateX(-232px); }
+  html,body { margin:0; height:100%; font:14px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; color:var(--ink); background:var(--bg); overflow:hidden; user-select:none; -webkit-font-smoothing:antialiased; }
   .drag { -webkit-app-region:drag; }
   .nodrag { -webkit-app-region:no-drag; }
-  #brand { height:46px; padding:0 14px 0 86px; display:flex; align-items:center; gap:6px; }
-  #brand .m { font-weight:800; letter-spacing:.06em; font-size:14px; white-space:nowrap; }
-  #brand .m span { color:var(--accent); font-weight:500; letter-spacing:0; }
-  #searchwrap { padding:6px 12px 10px; }
-  #search { width:100%; border:0; border-radius:8px; padding:7px 10px 7px 28px; background:var(--navy2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%238fa6b6' stroke-width='2'%3E%3Ccircle cx='6' cy='6' r='4.5'/%3E%3Cpath d='M9.5 9.5L13 13'/%3E%3C/svg%3E") no-repeat 9px center; color:#fff; font:inherit; outline:none; }
-  #search::placeholder { color:var(--muted); }
-  #search:focus { box-shadow:0 0 0 2px var(--accent); }
-  #list { flex:1; overflow-y:auto; padding:0 8px 12px; }
+
+  #side { position:fixed; inset:0 auto 0 0; width:var(--open); background:#fff; border-right:1px solid var(--line); display:flex; flex-direction:column; transition:width .25s cubic-bezier(.2,.8,.2,1); overflow:hidden; }
+  body.collapsed #side { width:var(--rail); }
+  #lights { height:44px; flex:none; display:flex; align-items:center; justify-content:flex-end; gap:2px; padding:6px 12px 0 0; }   /* trafiklys til venstre, frem/tilbage til højre */
+  body.collapsed #lights .nav { display:none; }
+  #brand { height:46px; flex:none; display:flex; align-items:center; gap:10px; padding:0 12px 0 20px; }
+  #brand svg.logo { height:22px; flex:none; }
+  body.collapsed #brand { padding:0; justify-content:center; }
+  body.collapsed #brand svg.logo { display:none; }
+  #tog { margin-left:auto; }
+  body.collapsed #tog { margin:0; }
+
+  .btn { width:34px; height:34px; border:0; background:none; border-radius:10px; display:grid; place-items:center; color:var(--muted); cursor:default; padding:0; flex:none; }
+  .btn:hover { background:var(--hover); color:var(--navy); }
+  .btn:disabled { opacity:.3; background:none; }
+  .btn svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+
+  #searchwrap { padding:6px 14px 10px; flex:none; }
+  #search { width:100%; border:1px solid var(--line); border-radius:12px; padding:9px 12px 9px 34px; background:#faf9f6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%236f7a84' stroke-width='2'%3E%3Ccircle cx='6' cy='6' r='4.5'/%3E%3Cpath d='M9.5 9.5L13 13'/%3E%3C/svg%3E") no-repeat 12px center; color:var(--ink); font:inherit; outline:none; }
+  #search::placeholder { color:#8a939b; }
+  #search:focus { border-color:var(--gold); box-shadow:0 0 0 3px rgba(212,165,72,.2); }
+  #searchbtn { display:none; margin:2px auto 8px; }
+  body.collapsed #searchwrap { display:none; }
+  body.collapsed #searchbtn { display:grid; }
+
+  #list { flex:1; overflow-y:auto; overflow-x:hidden; padding:0 14px 12px; }
   #list::-webkit-scrollbar { width:0; }
-  .grp { color:var(--muted); font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; padding:12px 8px 5px; }
-  .item { display:flex; align-items:center; gap:10px; padding:6px 8px; border-radius:7px; cursor:default; color:#e8eef2; }
-  .item:hover { background:var(--navy3); }
-  .item.active { background:#fff; color:var(--navy); font-weight:600; }
-  .item.sel { box-shadow:inset 0 0 0 1.5px var(--accent); }
-  .ico { width:22px; height:22px; border-radius:6px; display:grid; place-items:center; background:rgba(255,255,255,.1); font-size:12px; flex:none; }
-  .item.active .ico { background:var(--navy); color:#fff; }
-  .name { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .kbd { font-size:10.5px; color:var(--muted); }
-  .item.active .kbd { color:#7f93a2; }
-  .badge { min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:#e5484d; color:#fff; font-size:11px; font-weight:700; display:grid; place-items:center; }
-  .item.active .badge { background:#e5484d; }
-  .badge { cursor:pointer; }
-  .news { margin:2px 4px 8px 38px; border-left:2px solid #e5484d; padding-left:8px; }
-  .news-it { padding:5px 6px; border-radius:6px; cursor:default; }
-  .news-it:hover { background:var(--navy3); }
-  .news-t { font-size:12px; color:#e8eef2; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-  .news-w { font-size:10.5px; color:var(--muted); margin-top:1px; }
-  .news-more { font-size:11px; color:var(--accent); padding:4px 6px; cursor:default; }
-  .dot { width:6px; height:6px; border-radius:50%; background:var(--accent); flex:none; opacity:0; }
+  .lbl { color:var(--muted); font-size:11px; font-weight:600; letter-spacing:.14em; text-transform:uppercase; padding:14px 10px 6px; white-space:nowrap; }
+  body.collapsed .lbl { visibility:hidden; height:10px; padding:0; }
+  .item { position:relative; display:flex; align-items:center; gap:14px; height:42px; padding:0 13px; margin:2px 0; border-radius:16px; cursor:default; color:#56626c; font-size:15px; font-weight:500; white-space:nowrap; }
+  .item:hover { background:var(--hover); color:var(--navy); }
+  .item.active { background:var(--navy); color:#fff; box-shadow:inset 0 -3px 0 var(--gold2); }
+  .item.active .ico svg { stroke:var(--gold2); }
+  .item.sel { box-shadow:inset 0 0 0 1.5px var(--gold); }
+  .item.small { height:36px; font-size:14px; border-radius:12px; }
+  .ico { width:24px; height:24px; display:grid; place-items:center; flex:none; }
+  .ico svg { width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+  .item.small .ico svg { width:19px; height:19px; }
+  .name { flex:1; overflow:hidden; text-overflow:ellipsis; }
+  .kbd { font-size:11px; color:#a0a8af; }
+  .item.active .kbd { color:#9fb1c0; }
+  .badge { min-width:20px; height:20px; padding:0 6px; border-radius:10px; background:var(--cream); color:var(--navy); font-size:11.5px; font-weight:700; display:grid; place-items:center; cursor:pointer; }
+  .item.active .badge { background:var(--gold); }
+  body.collapsed .name, body.collapsed .kbd { display:none; }
+  body.collapsed .item { justify-content:center; padding:0; }
+  body.collapsed .badge { position:absolute; left:34px; top:4px; min-width:17px; height:17px; font-size:10.5px; padding:0 4px; }
+  .dot { position:absolute; left:6px; top:50%; width:5px; height:5px; margin-top:-2.5px; border-radius:50%; background:var(--gold); opacity:0; }
   .item.loaded .dot { opacity:.9; }
   .item.active .dot { opacity:0; }
-  #foot { padding:10px 14px; font-size:11px; color:var(--muted); border-top:1px solid rgba(255,255,255,.07); }
 
-  #brand .nav { margin-left:auto; display:flex; gap:0; }
-  #brand .btn { width:22px; }
-  .btn { width:24px; height:24px; border:0; background:none; border-radius:6px; display:grid; place-items:center; color:#c7d3dc; cursor:default; padding:0; }
-  .btn:hover { background:var(--navy3); color:#fff; }
-  .btn:disabled { opacity:.3; background:none; }
-  .btn svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-  /* Det svævende kort bag sitet (sitet selv ligger ovenpå med runde hjørner) */
-  #card { position:fixed; left:242px; top:10px; right:10px; bottom:10px; border-radius:12px; background:#fff; box-shadow:0 18px 40px rgba(0,0,0,.38), 0 3px 10px rgba(0,0,0,.22); transition:left .18s ease, top .18s ease; }
-  body.collapsed #card { left:10px; top:38px; }
-  #strip { position:fixed; top:0; left:0; right:0; height:28px; background:var(--navy2); display:none; align-items:center; gap:2px; padding-left:80px; }
-  body.collapsed #strip { display:flex; }
-  #brand { padding:0 8px 0 78px; }
-  #upd { display:none; margin:0 0 8px; padding:8px 10px; border-radius:8px; background:var(--accent); color:var(--navy); font-weight:600; cursor:default; }
+  #more { display:flex; align-items:center; gap:14px; height:42px; padding:0 13px; margin:10px 0 2px; border-radius:14px; color:var(--muted); font-size:14px; font-weight:600; cursor:default; white-space:nowrap; border-top:0; }
+  #more:hover { background:var(--hover); color:var(--navy); }
+  #more .chev { margin-left:auto; transition:transform .2s; }
+  body.moreopen #more .chev { transform:rotate(180deg); }
+  body.collapsed #more { justify-content:center; padding:0; }
+  body.collapsed #more .txt, body.collapsed #more .chev { display:none; }
+  .sep { height:1px; background:var(--line); margin:12px 10px 0; }
+
+  .news { margin:2px 4px 8px 50px; border-left:2px solid var(--gold); padding-left:10px; }
+  .news-it { padding:6px 8px; border-radius:8px; cursor:default; }
+  .news-it:hover { background:var(--hover); }
+  .news-t { font-size:12.5px; color:var(--ink); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; white-space:normal; }
+  .news-w { font-size:11px; color:var(--muted); margin-top:1px; }
+  .news-more { font-size:12px; color:#9a6c14; font-weight:600; padding:4px 8px; cursor:default; }
+
+  #foot { flex:none; padding:10px 14px 14px; border-top:1px solid var(--line); }
+  #navrow { display:none; flex-direction:column; align-items:center; gap:2px; }
+  body.collapsed #navrow { display:flex; }
+  body.collapsed #foot { padding-top:8px; }
+  #upd { display:none; margin:0 0 10px; padding:10px 14px; border-radius:20px; background:var(--gold); color:var(--navy); font-weight:650; font-size:13px; cursor:default; box-shadow:0 8px 18px rgba(212,165,72,.3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #upd.on { display:block; }
-  #upd.dl { background:var(--navy3); color:#fff; font-weight:400; }
-  #status { min-height:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #status.err { color:#f0a49a; white-space:normal; }
-  #spin { display:inline-block; width:10px; height:10px; border:2px solid rgba(255,255,255,.25); border-top-color:#fff; border-radius:50%; animation:s .7s linear infinite; vertical-align:-1px; margin-right:6px; visibility:hidden; }
+  #upd.dl { background:var(--cream); box-shadow:none; font-weight:500; }
+  body.collapsed #upd { padding:10px 0; text-align:center; font-size:0; }
+  body.collapsed #upd::before { content:'↻'; font-size:15px; }
+  #status { min-height:15px; font-size:11.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center; margin-top:6px; }
+  #status.err { color:#b3261e; white-space:normal; }
+  body.collapsed #status { display:none; }
+  #spin { display:inline-block; width:10px; height:10px; border:2px solid rgba(31,58,77,.15); border-top-color:var(--navy); border-radius:50%; animation:s .7s linear infinite; vertical-align:-1px; margin-right:6px; visibility:hidden; }
   #spin.on { visibility:visible; }
   @keyframes s { to { transform:rotate(360deg); } }
+
+  /* Det hvide kort bag sitet (sitet selv ligger ovenpå med runde hjørner) */
+  #card { position:fixed; left:calc(var(--open) + 12px); top:12px; right:12px; bottom:12px; border-radius:20px; background:#fff; box-shadow:0 1px 2px rgba(31,58,77,.05), 0 14px 34px rgba(31,58,77,.08); transition:left .25s cubic-bezier(.2,.8,.2,1); }
+  body.collapsed #card { left:calc(var(--rail) + 12px); }
+  #topdrag { position:fixed; top:0; left:0; right:0; height:12px; }
+  @media (prefers-reduced-motion: reduce) { #side, #card, #more .chev { transition:none; } }
 </style>
 </head>
 <body>
 <div id="card"></div>
-  <aside id="side">
-    <div id="brand" class="drag"><div class="m">M-LAU<span> desk</span></div>
-      <div class="nav nodrag">
-        <button class="btn" id="back" title="Tilbage (⌘[)"><svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg></button>
-        <button class="btn" id="fwd" title="Frem (⌘])"><svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg></button>
-        <button class="btn" id="rel" title="Genindlæs (⌘R)"><svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg></button>
-        <button class="btn" id="tog" title="Skjul sidebar (⌘\)"><svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M6 2.5v11"/></svg></button>
-      </div></div>
-    <div id="searchwrap"><input id="search" placeholder="Søg site  ⌘K" spellcheck="false" autocomplete="off"></div>
-    <nav id="list"></nav>
-    <div id="foot"><div id="upd"></div><div id="status"><span id="spin"></span><span id="stxt"></span></div>⌘1–9 skift · ⌘\ sidebar · ⇧⌘O browser</div>
-  </aside>
-  <div id="strip" class="drag"><button class="btn nodrag" id="tog2" title="Vis sidebar (⌘\)"><svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M6 2.5v11"/></svg></button>
-    <button class="btn nodrag" id="back2" title="Tilbage (⌘[)"><svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg></button>
-    <button class="btn nodrag" id="fwd2" title="Frem (⌘])"><svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg></button>
-    <button class="btn nodrag" id="rel2" title="Genindlæs (⌘R)"><svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg></button></div>
+<div id="topdrag" class="drag"></div>
+<aside id="side">
+  <div id="lights" class="drag">
+    <button class="btn nodrag nav" id="back" title="Tilbage (⌘[)" aria-label="Tilbage"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button class="btn nodrag nav" id="fwd" title="Frem (⌘])" aria-label="Frem"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    <button class="btn nodrag nav" id="rel" title="Genindlæs (⌘R)" aria-label="Genindlæs"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4.5h-4.5"/></svg></button>
+  </div>
+  <div id="brand" class="drag">
+    <svg class="logo" viewBox="-6 -268 2950 830" role="img" aria-label="M-Lau Desk"><path fill="#1F3A4D" d="M0 312V0H24L156 150L288 0H312V252H509V312H250V130L156 232L62 130V312Z"/><path fill="#1F3A4D" fill-rule="evenodd" d="M432 312L585 0H599L748 312H682L656 258H528L501 312Z M592 125L631 205H553Z"/><path fill="#1F3A4D" d="M734 0V194.5A117.5 117.5 0 0 0 969 194.5V0H907V194.5A55.5 55.5 0 0 1 796 194.5V0Z"/><rect x="1083" y="-262" width="16" height="818" fill="#d9a441"/><text x="1215" y="312" fill="#1F3A4D" font-size="440" font-weight="300" letter-spacing="120" font-family="-apple-system, Helvetica Neue, sans-serif">DESK</text></svg>
+    <button class="btn nodrag" id="tog" title="Skjul/vis menu (⌘\)" aria-label="Skjul eller vis menu"><svg viewBox="0 0 24 24"><path id="togpath" d="M15 6l-6 6 6 6"/></svg></button>
+  </div>
+  <div id="searchwrap"><input id="search" placeholder="Søg site  ⌘K" spellcheck="false" autocomplete="off"></div>
+  <button class="btn" id="searchbtn" title="Søg site (⌘K)" aria-label="Søg site"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+  <nav id="list"></nav>
+  <div id="foot">
+    <div id="upd"></div>
+    <div id="navrow">
+      <button class="btn" id="back2" title="Tilbage (⌘[)" aria-label="Tilbage"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button class="btn" id="rel2" title="Genindlæs (⌘R)" aria-label="Genindlæs"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4.5h-4.5"/></svg></button>
+    </div>
+    <div id="status"><span id="spin"></span><span id="stxt"></span></div>
+  </div>
+</aside>
 <script>
   const $ = (id) => document.getElementById(id);
+  // Streg-ikoner i samme stil som kunderummet. Ukendte sites får et neutralt ikon.
+  const ICONS = {
+    indbakke: 'M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6z',
+    portal: 'M3 11 12 4l9 7v9h-6v-6H9v6H3z',
+    drift: 'M4 19V9M10 19V5M16 19v-7M22 19H2',
+    offer: 'M6 3h9l4 4v14H6zM9 12h7M9 16h5',
+    living: 'M3 18v-6h18v6M3 18v2M21 18v2M5 12V8h6v4M13 12V8h6v4',
+    planing: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4',
+    moveout: 'M4 7h12v10H4zM16 10h3l2 3v4h-5M7 20a1.5 1.5 0 1 0 .01 0M17 20a1.5 1.5 0 1 0 .01 0',
+    radar: 'M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z',
+    housingadmin: 'M6 21V4h12v17M10 21v-4h4v4M9 8h1M14 8h1M9 12h1M14 12h1',
+    strategitavle: 'M3 4h18v12H3zM8 20h8M12 16v4M7 12l3-3 3 2 4-4',
+    datarum: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
+    sandkasse: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+    lejerportal: 'M14 7a4 4 0 1 1-3.9 4.9L4 18v2h3v-2h2v-2h2l1.1-1.1A4 4 0 0 1 14 7z',
+    chat: 'M4 5h16v11H8l-4 4z',
+    rengoering: 'M12 3v9M8 12h8l1 9H7zM10 16v5M14 16v5',
+    rent: 'M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z',
+    onboarding: 'M9 4.5a3.5 3.5 0 1 0 .01 0zM3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M17 11h5M19.5 8.5v5',
+    hvileholmsvej: 'M4 12l5 5L20 6',
+    mlauliving: 'M12 3a9 9 0 1 0 .01 0zM3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z',
+    redesign: 'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3',
+    nomad: 'M3 20L12 4l9 16zM12 4v16M8 20l4-7 4 7',
+    kaf: 'M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 11h2a2 2 0 0 1 0 4h-2M8 3v3M12 3v3',
+    adgang: 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z M9 12l2 2 4-4',
+    integration: 'M8 7h8M8 17h8M4 12h16M4 12a1.5 1.5 0 1 0 .01 0M20 12a1.5 1.5 0 1 0 .01 0',
+  };
+  const svg = (id) => `<svg viewBox="0 0 24 24"><path d="${ICONS[id] || 'M12 3a9 9 0 1 0 .01 0z'}"/></svg>`;
+
   let groups = [], flat = [], active = null, loaded = new Set(), sel = -1, badges = {}, upItems = {}, openBadge = null;
+  let moreOpen = localStorage.getItem('moreOpen') === '1';
+  const collapsed = () => document.body.classList.contains('collapsed');
+
+  function itemEl(s, small, idx, q) {
+    const n = flat.findIndex(f => f.id === s.id) + 1;
+    const el = document.createElement('div');
+    el.className = 'item' + (small ? ' small' : '') + (s.id === active ? ' active' : '') + (loaded.has(s.id) ? ' loaded' : '') + (q && idx === sel ? ' sel' : '');
+    const b = badges[s.id];
+    el.innerHTML = `<div class="dot"></div><div class="ico">${svg(s.id)}</div><div class="name"></div>${b ? `<div class="badge" data-badge="${s.id}" title="Vis hvad der er nyt">${b > 99 ? '99+' : b}</div>` : `<div class="kbd">${n <= 9 ? '⌘' + n : ''}</div>`}`;
+    el.querySelector('.name').textContent = s.name;
+    el.title = s.name;
+    el.onclick = (e) => {
+      if (e.target.closest('[data-badge]')) { e.stopPropagation(); if (collapsed()) mlau.toggleSidebar(); openBadge = openBadge === s.id ? null : s.id; render(); return; }
+      go(s.id);
+    };
+    const bd = el.querySelector('[data-badge]');
+    if (bd) bd.addEventListener('mouseenter', () => { if (!collapsed() && openBadge !== s.id) { openBadge = s.id; render(); } });
+    return el;
+  }
+  function newsEl(s) {
+    const box = document.createElement('div'); box.className = 'news';
+    for (const it of upItems[s.id]) {
+      const a = document.createElement('div'); a.className = 'news-it';
+      const tm = (it.at || '').slice(11, 16), dd = (it.at || '').slice(0, 10);
+      const today = new Date().toLocaleDateString('sv-SE');
+      a.innerHTML = '<div class="news-t"></div><div class="news-w"></div>';
+      a.querySelector('.news-t').textContent = it.text;
+      a.querySelector('.news-w').textContent = (dd === today ? 'I dag ' : dd.split('-').reverse().slice(0, 2).join('/') + ' ') + tm;
+      a.onclick = () => { openBadge = null; mlau.openUpdate(s.id, it.url); };
+      box.appendChild(a);
+    }
+    if ((badges[s.id] || 0) > upItems[s.id].length) { const m = document.createElement('div'); m.className = 'news-more'; m.textContent = `+ ${badges[s.id] - upItems[s.id].length} flere – åbn ${s.name}`; m.onclick = () => { openBadge = null; go(s.id); }; box.appendChild(m); }
+    return box;
+  }
 
   function render() {
     const q = $('search').value.trim().toLowerCase();
     const list = $('list'); list.innerHTML = '';
     let idx = 0; const visible = [];
-    for (const g of groups) {
-      const items = g.items.filter(s => !q || s.name.toLowerCase().includes(q) || s.url.toLowerCase().includes(q) || g.group.toLowerCase().includes(q));
+    const match = (g, s) => !q || s.name.toLowerCase().includes(q) || s.url.toLowerCase().includes(q) || g.group.toLowerCase().includes(q);
+    const add = (s, small) => {
+      list.appendChild(itemEl(s, small, idx, q)); visible.push(s); idx++;
+      if (openBadge === s.id && (upItems[s.id] || []).length && !collapsed()) list.appendChild(newsEl(s));
+    };
+    // Hovedmenuen
+    for (const g of groups.filter(g => !g.more)) g.items.filter(s => match(g, s)).forEach(s => add(s, false));
+    // "Flere sites": foldet ud ved søgning, eller hvis det aktive site ligger der
+    const extra = groups.filter(g => g.more);
+    const extraBadges = extra.reduce((n, g) => n + g.items.reduce((m, s) => m + (badges[s.id] || 0), 0), 0);
+    if (!q) {
+      const sep = document.createElement('div'); sep.className = 'sep'; list.appendChild(sep);
+      const m = document.createElement('div'); m.id = 'more'; m.title = 'Flere sites';
+      m.innerHTML = `<div class="ico"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></svg></div><span class="txt">Flere sites${extraBadges && !moreOpen ? ` · ${extraBadges} nye` : ''}</span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>`;
+      m.onclick = () => { moreOpen = !moreOpen; localStorage.setItem('moreOpen', moreOpen ? '1' : '0'); if (moreOpen && collapsed()) mlau.toggleSidebar(); render(); };
+      list.appendChild(m);
+    }
+    const showExtra = q || moreOpen;
+    document.body.classList.toggle('moreopen', !!showExtra);
+    for (const g of extra) {
+      const items = g.items.filter(s => match(g, s) && (showExtra || s.id === active));
       if (!items.length) continue;
-      const h = document.createElement('div'); h.className = 'grp'; h.textContent = g.group; list.appendChild(h);
-      for (const s of items) {
-        const n = flat.findIndex(f => f.id === s.id) + 1;
-        const el = document.createElement('div');
-        el.className = 'item' + (s.id === active ? ' active' : '') + (loaded.has(s.id) ? ' loaded' : '') + (q && idx === sel ? ' sel' : '');
-        el.innerHTML = `<div class="ico"></div><div class="name"></div><div class="dot"></div>${badges[s.id] ? `<div class="badge" data-badge="${s.id}" title="Vis hvad der er nyt">${badges[s.id] > 99 ? '99+' : badges[s.id]}</div>` : `<div class="kbd">${n <= 9 ? '⌘' + n : ''}</div>`}`;
-        el.querySelector('.ico').textContent = s.icon || '•';
-        el.querySelector('.name').textContent = s.name;
-        el.title = s.url;
-        el.onclick = (e) => { if (e.target.closest('[data-badge]')) { e.stopPropagation(); openBadge = openBadge === s.id ? null : s.id; render(); return; } go(s.id); };
-        const bd = el.querySelector('[data-badge]');
-        if (bd) bd.addEventListener('mouseenter', () => { if (openBadge !== s.id) { openBadge = s.id; render(); } });
-        list.appendChild(el); visible.push(s); idx++;
-        if (openBadge === s.id && (upItems[s.id] || []).length) {
-          const box = document.createElement('div'); box.className = 'news';
-          for (const it of upItems[s.id]) {
-            const a = document.createElement('div'); a.className = 'news-it';
-            const tm = (it.at || '').slice(11, 16), dd = (it.at || '').slice(0, 10);
-            const today = new Date().toLocaleDateString('sv-SE');
-            a.innerHTML = '<div class="news-t"></div><div class="news-w"></div>';
-            a.querySelector('.news-t').textContent = it.text;
-            a.querySelector('.news-w').textContent = (dd === today ? 'I dag ' : dd.split('-').reverse().slice(0, 2).join('/') + ' ') + tm;
-            a.onclick = () => { openBadge = null; mlau.openUpdate(s.id, it.url); };
-            box.appendChild(a);
-          }
-          if ((badges[s.id] || 0) > upItems[s.id].length) { const m = document.createElement('div'); m.className = 'news-more'; m.textContent = `+ ${badges[s.id] - upItems[s.id].length} flere – åbn ${s.name}`; m.onclick = () => { openBadge = null; go(s.id); }; box.appendChild(m); }
-          list.appendChild(box);
-        }
-      }
+      if (showExtra) { const h = document.createElement('div'); h.className = 'lbl'; h.textContent = g.group; list.appendChild(h); }
+      items.forEach(s => add(s, true));
     }
     return visible;
   }
   function go(id) { $('search').value = ''; sel = -1; mlau.show(id); }
 
-  // Listen over nyt lukker igen, når musen forlader sidebarens liste
   $('list').addEventListener('mouseleave', () => { if (openBadge) { openBadge = null; render(); } });
   $('search').addEventListener('input', () => { sel = 0; render(); });
   $('search').addEventListener('keydown', (e) => {
@@ -141,17 +234,23 @@
     else if (e.key === 'Escape') { $('search').value = ''; sel = -1; render(); $('search').blur(); }
   });
 
-  $('tog').onclick = mlau.toggleSidebar; $('tog2').onclick = mlau.toggleSidebar;
-  $('back').onclick = $('back2').onclick = mlau.back; $('fwd').onclick = $('fwd2').onclick = mlau.forward; $('rel').onclick = $('rel2').onclick = mlau.reload;
+  $('tog').onclick = mlau.toggleSidebar;
+  $('searchbtn').onclick = () => { mlau.toggleSidebar(); setTimeout(() => $('search').focus(), 260); };
+  $('back').onclick = $('back2').onclick = mlau.back; $('fwd').onclick = mlau.forward; $('rel').onclick = $('rel2').onclick = mlau.reload;
 
   mlau.on('active', (id) => { active = id; loaded.add(id); render(); });
-  mlau.on('collapsed', (c) => document.body.classList.toggle('collapsed', c));
-  mlau.on('focus-search', () => { if (document.body.classList.contains('collapsed')) mlau.toggleSidebar(); $('search').focus(); $('search').select(); });
+  mlau.on('collapsed', (c) => {
+    document.body.classList.toggle('collapsed', c);
+    $('togpath').setAttribute('d', c ? 'M4 7h16M4 12h16M4 17h10' : 'M15 6l-6 6 6 6');
+    if (c) openBadge = null;
+    render();
+  });
+  mlau.on('focus-search', () => { if (collapsed()) mlau.toggleSidebar(); setTimeout(() => { $('search').focus(); $('search').select(); }, collapsed() ? 260 : 0); });
   mlau.on('nav', (n) => {
     if (!n) return;
     $('status').classList.remove('err');
     $('stxt').textContent = n.loading ? 'Henter…' : '';
-    $('back').disabled = $('back2').disabled = !n.canBack; $('fwd').disabled = $('fwd2').disabled = !n.canForward;
+    $('back').disabled = $('back2').disabled = !n.canBack; $('fwd').disabled = !n.canForward;
     $('spin').classList.toggle('on', n.loading);
   });
   mlau.on('error', (e) => { if (e.id !== active) return; $('status').classList.add('err'); $('stxt').textContent = 'Kunne ikke åbne ' + e.url.replace(/^https?:\/\//, '') + ' (⌘R prøv igen)'; });
@@ -161,11 +260,11 @@
   mlau.on('update', (u) => {
     const el = $('upd'); clearTimeout(updHide);
     if (u.state === 'error' && !u.manual) return;   // stille fejl i baggrunden; prøves igen om lidt
-    const txt = { ready: `Ny version ${u.version} klar – klik for at genstarte`, downloading: `Henter version ${u.version}…`,
+    const txt = { ready: `Ny version ${u.version} klar · genstart`, downloading: `Henter version ${u.version}…`,
       checking: 'Søger efter opdateringer…', latest: `Du har nyeste version (${u.version})`, error: 'Kunne ikke søge efter opdateringer – prøv igen senere' }[u.state];
     if (!txt) return;
     el.classList.add('on'); el.classList.toggle('dl', u.state !== 'ready');
-    el.textContent = txt;
+    el.textContent = txt; el.title = txt;
     el.onclick = u.state === 'ready' ? mlau.installUpdate : null;
     if (u.state === 'latest' || u.state === 'error') updHide = setTimeout(() => el.classList.remove('on'), 5000);
   });

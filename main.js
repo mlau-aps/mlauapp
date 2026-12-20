@@ -6,10 +6,10 @@ const updater = require('./updater');
 const updates = require('./updates');
 const { capture } = require('./capture');
 
-const SIDEBAR = 232;      // bredde på sidebar
-const GAP = 10;           // luft omkring indholdet, så det svæver som et kort på den mørke baggrund
-const RADIUS = 12;
-const STRIP = 28;         // smal mørk stribe til trafiklys, kun når sidebaren er skjult
+const SIDEBAR = 248;      // bredde på menuen, når den er foldet ud
+const RAIL = 84;          // bredde på menuen, når den er foldet ind til ikoner
+const GAP = 12;           // luft omkring indholdet, så det svæver som et kort på den lyse baggrund
+const RADIUS = 20;
 const PARTITION = 'persist:mlau'; // fælles session => ét login på login.mlau.dk gælder alle sites
 
 const SITES = GROUPS.flatMap(g => g.items.map(s => ({ ...s, group: g.group })));
@@ -24,10 +24,10 @@ let win, sidebarCollapsed = false, activeId = null;
 const views = new Map(); // id -> WebContentsView
 let state = loadState();
 
-function contentBounds() {
+function contentBounds(side) {
   const [w, h] = win.getContentSize();
-  const x = (sidebarCollapsed ? 0 : SIDEBAR) + GAP;
-  const y = (sidebarCollapsed ? STRIP : 0) + GAP;
+  const x = (side ?? (sidebarCollapsed ? RAIL : SIDEBAR)) + GAP;
+  const y = GAP;
   return { x, y, width: Math.max(0, w - x - GAP), height: Math.max(0, h - y - GAP) };
 }
 
@@ -126,10 +126,20 @@ function handleKeys(e, input) {
   else if (k === ']') { views.get(activeId)?.webContents.navigationHistory.goForward(); e.preventDefault(); }
 }
 
+/** Menuen glider ind/ud (ca. 250 ms), og sitet følger med, så de flugter hele vejen. */
+let slideTimer = null;
 function toggleSidebar() {
   sidebarCollapsed = !sidebarCollapsed;
+  state.collapsed = sidebarCollapsed; saveState(state);
   win.webContents.send('collapsed', sidebarCollapsed);
-  views.get(activeId)?.setBounds(contentBounds());
+  clearInterval(slideTimer); clearInterval(flyTimer);
+  const from = sidebarCollapsed ? SIDEBAR : RAIL, to = sidebarCollapsed ? RAIL : SIDEBAR, steps = 12; let i = 0;
+  const ease = (t) => 1 - Math.pow(1 - t, 3);
+  slideTimer = setInterval(() => {
+    i++; const v = views.get(activeId);
+    if (v && !v.webContents.isDestroyed()) v.setBounds(contentBounds(Math.round(from + (to - from) * ease(i / steps))));
+    if (i >= steps) clearInterval(slideTimer);
+  }, 20);
 }
 
 function buildMenu() {
@@ -164,8 +174,8 @@ function createWindow() {
   const b = state.bounds || { width: 1440, height: 900 };
   win = new BrowserWindow({
     ...b, minWidth: 900, minHeight: 560, title: 'M-Lau Desk',
-    titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 15 },
-    backgroundColor: '#1F3A4D',
+    titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 18 },
+    backgroundColor: '#efede8',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: false },
   });
   win.loadFile('shell.html');
@@ -177,7 +187,8 @@ function createWindow() {
     state.urls = {}; views.forEach((v, id) => { const u = v.webContents.getURL(); if (isInApp(u)) state.urls[id] = u; });
     saveState(state);
   });
-  win.webContents.once('did-finish-load', () => showSite(SITES.some(s => s.id === state.last) ? state.last : 'portal'));
+  sidebarCollapsed = !!state.collapsed;
+  win.webContents.once('did-finish-load', () => { win.webContents.send('collapsed', sidebarCollapsed); showSite(SITES.some(s => s.id === state.last) ? state.last : 'portal'); });
 }
 
 ipcMain.handle('sites', () => GROUPS);
