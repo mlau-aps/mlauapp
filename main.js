@@ -10,6 +10,8 @@ const SIDEBAR = 248;      // bredde på menuen, når den er foldet ud
 const RAIL = 84;          // bredde på menuen, når den er foldet ind til ikoner
 const GAP = 12;           // luft omkring indholdet, så det svæver som et kort på den lyse baggrund
 const RADIUS = 20;
+const ELLA_W = 420;       // Ella-panelet fra højre
+const ELLA_URL = 'https://drift.mlau.dk/ella.php';
 const PARTITION = 'persist:mlau'; // fælles session => ét login på login.mlau.dk gælder alle sites
 
 const SITES = GROUPS.flatMap(g => g.items.map(s => ({ ...s, group: g.group })));
@@ -28,7 +30,33 @@ function contentBounds(side) {
   const [w, h] = win.getContentSize();
   const x = (side ?? curSide) + GAP;
   const y = GAP;
-  return { x, y, width: Math.max(0, w - x - GAP), height: Math.max(0, h - y - GAP) };
+  const right = ellaOpen ? ELLA_W + GAP : 0;
+  return { x, y, width: Math.max(0, w - x - GAP - right), height: Math.max(0, h - y - GAP) };
+}
+
+/** Ella (Drifts assistent) som panel fra højre, ved siden af det site man arbejder i. ⌘J åbner og lukker. */
+let ellaOpen = false, ellaView = null;
+function ellaBounds() { const [w, h] = win.getContentSize(); return { x: w - ELLA_W - GAP, y: GAP, width: ELLA_W, height: Math.max(0, h - 2 * GAP) }; }
+function toggleElla(force) {
+  ellaOpen = typeof force === 'boolean' ? force : !ellaOpen;
+  if (ellaOpen) {
+    if (!ellaView) {
+      ellaView = new WebContentsView({ webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, spellcheck: true } });
+      ellaView.setBackgroundColor('#ffffff');
+      if (typeof ellaView.setBorderRadius === 'function') ellaView.setBorderRadius(RADIUS);
+      ellaView.webContents.setWindowOpenHandler(({ url }) => openLink(url, null));
+      ellaView.webContents.on('before-input-event', (e, input) => handleKeys(e, input));
+      ellaView.webContents.loadURL(ELLA_URL);
+    }
+    win.contentView.addChildView(ellaView);
+    ellaView.setBounds(ellaBounds());
+    ellaView.webContents.focus();
+  } else if (ellaView) {
+    win.contentView.removeChildView(ellaView);
+    views.get(activeId)?.webContents.focus();
+  }
+  views.get(activeId)?.setBounds(contentBounds());
+  win.webContents.send('ella', ellaOpen);
 }
 
 /** Kortet glider blødt på plads, når man skifter site (ca. 180 ms). */
@@ -160,6 +188,7 @@ function handleKeys(e, input) {
   if (/^[1-9]$/.test(k) && !input.shift) { const s = SITES[+k - 1]; if (s) { showSite(s.id); e.preventDefault(); } }
   else if (k === 'k') { win.webContents.focus(); win.webContents.send('focus-search'); e.preventDefault(); }
   else if (k === '\\') { toggleSidebar(); e.preventDefault(); }
+  else if (k === 'j') { toggleElla(); e.preventDefault(); }
   else if (k === '[') { views.get(activeId)?.webContents.navigationHistory.goBack(); e.preventDefault(); }
   else if (k === ']') { views.get(activeId)?.webContents.navigationHistory.goForward(); e.preventDefault(); }
 }
@@ -217,6 +246,7 @@ function buildMenu() {
       { label: 'Kopiér link', accelerator: 'CmdOrCtrl+Shift+C', click: () => cur() && require('electron').clipboard.writeText(cur().getURL()) },
       { type: 'separator' },
       { label: 'Skjul/vis sidebar', accelerator: 'CmdOrCtrl+\\', click: toggleSidebar },
+      { label: 'Spørg Ella', accelerator: 'CmdOrCtrl+J', click: () => toggleElla() },
       { label: 'Søg i sites', accelerator: 'CmdOrCtrl+K', click: () => { win.webContents.focus(); win.webContents.send('focus-search'); } },
       { type: 'separator' },
       { label: 'Zoom ind', accelerator: 'CmdOrCtrl+Plus', click: () => cur() && cur().setZoomLevel(cur().getZoomLevel() + 0.5) },
@@ -240,7 +270,7 @@ function createWindow() {
   });
   win.loadFile('shell.html');
   win.webContents.on('before-input-event', (e, input) => handleKeys(e, input));
-  win.on('resize', () => { checkNarrow(); views.get(activeId)?.setBounds(contentBounds()); });
+  win.on('resize', () => { checkNarrow(); views.get(activeId)?.setBounds(contentBounds()); if (ellaOpen && ellaView) ellaView.setBounds(ellaBounds()); });
   win.on('focus', () => activeId && updates.markSeen(activeId));
   win.on('close', () => {
     state.bounds = win.getBounds();
@@ -260,6 +290,7 @@ ipcMain.on('reload', () => views.get(activeId)?.webContents.reload());
 ipcMain.on('home', () => { const s = SITES.find(x => x.id === activeId); s && views.get(activeId)?.webContents.loadURL(s.url); });
 ipcMain.on('external', () => { const wc = views.get(activeId)?.webContents; wc && shell.openExternal(wc.getURL()); });
 ipcMain.on('toggle-sidebar', toggleSidebar);
+ipcMain.on('toggle-ella', () => toggleElla());
 ipcMain.on('sidebar-hover', (_e, on) => setHover(on));
 ipcMain.on('update-install', () => updater.restartAndInstall());
 

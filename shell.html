@@ -80,6 +80,15 @@
   #navrow { display:none; flex-direction:column; align-items:center; gap:2px; }
   body.collapsed #navrow { display:flex; }
   body.collapsed #foot { padding-top:8px; }
+  #ella { display:flex; align-items:center; gap:12px; width:100%; height:46px; padding:0 8px; margin:0 0 10px; border:1px solid var(--line); border-radius:16px; background:#faf9f6; color:var(--navy); font:inherit; font-size:14.5px; font-weight:600; cursor:default; }
+  #ella:hover { background:var(--hover); }
+  #ella.on { background:var(--navy); color:#fff; border-color:var(--navy); box-shadow:inset 0 -3px 0 var(--gold2); }
+  #ella .ella-av { width:32px; height:32px; border-radius:50%; overflow:hidden; flex:none; }
+  #ella .ella-av svg { width:100%; height:100%; display:block; }
+  #ella .kbd { margin-left:auto; }
+  body.collapsed #ella { justify-content:center; padding:0; border:0; background:none; }
+  body.collapsed #ella.on { background:var(--navy); }
+  body.collapsed #ella .ella-t, body.collapsed #ella .kbd { display:none; }
   #upd { display:none; margin:0 0 10px; padding:10px 14px; border-radius:20px; background:var(--gold); color:var(--navy); font-weight:650; font-size:13px; cursor:default; box-shadow:0 8px 18px rgba(212,165,72,.3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #upd.on { display:block; }
   #upd.dl { background:var(--cream); box-shadow:none; font-weight:500; }
@@ -136,6 +145,7 @@
   <button class="btn" id="searchbtn" title="Søg site (⌘K)" aria-label="Søg site"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
   <nav id="list"></nav>
   <div id="foot">
+    <button id="ella" type="button" title="Spørg Ella (⌘J)" aria-label="Spørg Ella" aria-pressed="false"><span class="ella-av"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#3f7cac"/><path d="M13 36c0-15 8-24 19-24s19 9 19 24v13c0 2-2 3-4 3H17c-2 0-4-1-4-3z" fill="#4a2f22"/><path d="M10 64c2-10 11-15 22-15s20 5 22 15z" fill="#d9a441"/><rect x="27" y="40" width="10" height="11" rx="4" fill="#e7b48e"/><ellipse cx="32" cy="31" rx="11.5" ry="13.5" fill="#f3c9a4"/><path d="M20 30c1-10 7-15 14-15 7 0 11 5 12 11-7-1-13-4-16-9-2 6-6 11-10 13z" fill="#4a2f22"/><circle cx="27.3" cy="32" r="1.5" fill="#2b2420"/><circle cx="36.7" cy="32" r="1.5" fill="#2b2420"/><path d="M28.3 38c2.2 2.2 5.2 2.2 7.4 0" stroke="#a5543c" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg></span><span class="ella-t">Spørg Ella</span><span class="kbd">⌘J</span></button>
     <div id="upd"></div>
     <div id="navrow">
       <button class="btn" id="back2" title="Tilbage (⌘[)" aria-label="Tilbage"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
@@ -273,6 +283,8 @@
     else if (e.key === 'Escape') { $('search').value = ''; sel = -1; render(); $('search').blur(); }
   });
 
+  $('ella').onclick = () => mlau.toggleElla();
+  mlau.on('ella', (o) => { $('ella').classList.toggle('on', !!o); $('ella').setAttribute('aria-pressed', o ? 'true' : 'false'); });
   $('tog').onclick = () => { peeking = false; mlau.toggleSidebar(); };
   // Mus over den foldede menu: glid ud efter et kort øjeblik, og ind igen når musen går
   let hoverT = null, peeking = false;
