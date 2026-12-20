@@ -118,7 +118,7 @@ function createView(site) {
   });
   wc.on('before-input-event', (e, input) => handleKeys(e, input));
   // App-skifteren (login.mlau.dk/switcher.js) er overflødig her – appen har sin egen sidebar
-  wc.on('dom-ready', () => { wc.insertCSS('mlau-apps{display:none!important}.fi-topbar .fi-topbar-nav-groups,[data-desk-nav]{display:none!important}').catch(() => {}); readSubnav(site.id, wc); });
+  wc.on('dom-ready', () => { wc.insertCSS('mlau-apps{display:none!important}.fi-topbar-ctn,.fi-topbar,[data-desk-nav]{display:none!important}').catch(() => {}); readSubnav(site.id, wc); });
   wc.on('did-navigate-in-page', () => setTimeout(() => readSubnav(site.id, wc), 400));
   // En husket side, der ikke findes mere (fx en slettet bolig), sender til sitets forside i stedet for en fejlside
   let restoring = !!state.urls?.[site.id];
