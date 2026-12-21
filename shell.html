@@ -296,8 +296,13 @@
   $('tog').onclick = () => { peeking = false; mlau.toggleSidebar(); };
   // Mus over den foldede menu: glid ud efter et kort øjeblik, og ind igen når musen går
   let hoverT = null, peeking = false;
-  $('side').addEventListener('mouseenter', () => { clearTimeout(hoverT); if (collapsed()) hoverT = setTimeout(() => { peeking = true; mlau.hover(true); }, 300); });
-  $('side').addEventListener('mouseleave', () => { clearTimeout(hoverT); if (peeking && document.activeElement !== $('search')) hoverT = setTimeout(() => { peeking = false; mlau.hover(false); }, 250); });
+  // Toppen (trafiklys, menu-knap, frem/tilbage) og genindlæs nederst folder ikke menuen ud — så kan man trykke frem/tilbage i fred (Mark 21.12.2026)
+  $('side').addEventListener('mousemove', (e) => {
+    if (!collapsed() || peeking) return;
+    if (e.target.closest('#lights, #brand, #navtop, #navrow')) { clearTimeout(hoverT); hoverT = null; return; }
+    if (!hoverT) hoverT = setTimeout(() => { hoverT = null; peeking = true; mlau.hover(true); }, 300);
+  });
+  $('side').addEventListener('mouseleave', () => { clearTimeout(hoverT); hoverT = null; if (peeking && document.activeElement !== $('search')) hoverT = setTimeout(() => { peeking = false; mlau.hover(false); }, 250); });
   $('search').addEventListener('blur', () => { if (peeking && !$('side').matches(':hover')) { peeking = false; mlau.hover(false); } });
   $('searchbtn').onclick = () => { mlau.toggleSidebar(); setTimeout(() => $('search').focus(), 260); };
   $('back').onclick = $('back2').onclick = $('back3').onclick = mlau.back; $('fwd').onclick = $('fwd3').onclick = mlau.forward; $('rel').onclick = $('rel2').onclick = mlau.reload;
