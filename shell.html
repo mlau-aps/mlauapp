@@ -79,6 +79,10 @@
   #foot { flex:none; padding:10px 14px 14px; border-top:1px solid var(--line); }
   #navrow { display:none; flex-direction:column; align-items:center; gap:2px; }
   body.collapsed #navrow { display:flex; }
+  /* frem/tilbage øverst, også når menuen er smal (Mark 21.12.2026) — før lå kun "tilbage" i bunden */
+  #navtop { display:none; justify-content:center; gap:0; padding:0 0 6px; flex:none; }
+  body.collapsed #navtop { display:flex; }
+  body.collapsed #back2 { display:none; }
   body.collapsed #foot { padding-top:8px; }
   #ella { display:flex; align-items:center; gap:12px; width:100%; height:46px; padding:0 8px; margin:0 0 10px; border:1px solid var(--line); border-radius:16px; background:#faf9f6; color:var(--navy); font:inherit; font-size:14.5px; font-weight:600; cursor:default; }
   #ella:hover { background:var(--hover); }
@@ -140,6 +144,10 @@
   <div id="brand" class="drag">
     <svg class="logo" viewBox="-6 -268 2950 830" role="img" aria-label="M-Lau Desk"><path fill="#1F3A4D" d="M0 312V0H24L156 150L288 0H312V252H509V312H250V130L156 232L62 130V312Z"/><path fill="#1F3A4D" fill-rule="evenodd" d="M432 312L585 0H599L748 312H682L656 258H528L501 312Z M592 125L631 205H553Z"/><path fill="#1F3A4D" d="M734 0V194.5A117.5 117.5 0 0 0 969 194.5V0H907V194.5A55.5 55.5 0 0 1 796 194.5V0Z"/><rect x="1083" y="-262" width="16" height="818" fill="#d9a441"/><text x="1215" y="312" fill="#1F3A4D" font-size="440" font-weight="300" letter-spacing="120" font-family="-apple-system, Helvetica Neue, sans-serif">DESK</text></svg>
     <button class="btn nodrag" id="tog" title="Skjul/vis menu (⌘\)" aria-label="Skjul eller vis menu"><svg viewBox="0 0 24 24"><path id="togpath" d="M15 6l-6 6 6 6"/></svg></button>
+  </div>
+  <div id="navtop">
+    <button class="btn nodrag" id="back3" title="Tilbage (⌘[)" aria-label="Tilbage"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button class="btn nodrag" id="fwd3" title="Frem (⌘])" aria-label="Frem"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
   </div>
   <div id="searchwrap"><input id="search" placeholder="Søg site  ⌘K" spellcheck="false" autocomplete="off"></div>
   <button class="btn" id="searchbtn" title="Søg site (⌘K)" aria-label="Søg site"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
@@ -292,7 +300,7 @@
   $('side').addEventListener('mouseleave', () => { clearTimeout(hoverT); if (peeking && document.activeElement !== $('search')) hoverT = setTimeout(() => { peeking = false; mlau.hover(false); }, 250); });
   $('search').addEventListener('blur', () => { if (peeking && !$('side').matches(':hover')) { peeking = false; mlau.hover(false); } });
   $('searchbtn').onclick = () => { mlau.toggleSidebar(); setTimeout(() => $('search').focus(), 260); };
-  $('back').onclick = $('back2').onclick = mlau.back; $('fwd').onclick = mlau.forward; $('rel').onclick = $('rel2').onclick = mlau.reload;
+  $('back').onclick = $('back2').onclick = $('back3').onclick = mlau.back; $('fwd').onclick = $('fwd3').onclick = mlau.forward; $('rel').onclick = $('rel2').onclick = mlau.reload;
 
   mlau.on('active', (id) => { active = id; loaded.add(id); render(); });
   mlau.on('collapsed', (c) => {
@@ -306,7 +314,7 @@
     if (!n) return;
     $('status').classList.remove('err');
     $('stxt').textContent = n.loading ? 'Henter…' : '';
-    $('back').disabled = $('back2').disabled = !n.canBack; $('fwd').disabled = !n.canForward;
+    $('back').disabled = $('back2').disabled = $('back3').disabled = !n.canBack; $('fwd').disabled = $('fwd3').disabled = !n.canForward;
     $('spin').classList.toggle('on', n.loading);
   });
   mlau.on('error', (e) => { if (e.id !== active) return; $('status').classList.add('err'); $('stxt').textContent = 'Kunne ikke åbne ' + e.url.replace(/^https?:\/\//, '') + ' (⌘R prøv igen)'; });
