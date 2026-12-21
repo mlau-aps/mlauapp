@@ -142,12 +142,17 @@ const SUBNAV_JS = `(() => {
   nav.querySelectorAll('a[href]').forEach((a) => {
     const href = a.getAttribute('href'); if (!href || href === '#' || href.startsWith('javascript')) return;
     let url; try { url = new URL(href, location.href).href; } catch (e) { return; }
-    const badgeEl = a.querySelector('.fi-badge, .nav-badge');
+    const badgeEl = a.querySelector('.fi-badge, .nav-badge, .count');
     const label = txt(a.querySelector('.fi-dropdown-list-item-label, .fi-topbar-item-label, :scope > b')) || txt(a).replace(txt(badgeEl), '').trim(); if (!label) return;
     const dd = a.closest('.fi-dropdown');
     const group = dd ? txt(dd.querySelector('.fi-dropdown-trigger')) : (a.closest('[data-desk-group]') ? a.closest('[data-desk-group]').getAttribute('data-desk-group') : '');
     const active = a.getAttribute('aria-current') === 'page' || a.classList.contains('fi-active') || a.classList.contains('on') || (!dd && !!a.closest('.fi-active')) || url.split('?')[0] === here;
     put(group, { label, url, active, badge: txt(badgeEl) });
+  });
+  if (nav.hasAttribute('data-desk-nav')) nav.querySelectorAll('button[data-k]').forEach((b) => {
+    const badgeEl = b.querySelector('.count, .nav-badge'); const k = b.getAttribute('data-k');
+    const label = txt(b).replace(txt(badgeEl), '').trim(); if (!label || !k) return;
+    put('', { label, url: location.href.split('#')[0] + '#' + k, active: b.classList.contains('on'), badge: txt(badgeEl), click: '[data-desk-nav] button[data-k="' + k + '"]' });
   });
   if (!groups.length) return null;
   nav.style.display = 'none';
@@ -173,7 +178,7 @@ function createView(site) {
   });
   wc.on('before-input-event', (e, input) => handleKeys(e, input));
   // App-skifteren (login.mlau.dk/switcher.js) er overflødig her – appen har sin egen sidebar
-  wc.on('dom-ready', () => { wc.insertCSS('mlau-apps{display:none!important}.fi-topbar-ctn,.fi-topbar,[data-desk-nav]{display:none!important}').catch(() => {}); wc.executeJavaScript("document.documentElement.classList.add('in-desk')").catch(() => {}); readSubnav(site.id, wc); });
+  wc.on('dom-ready', () => { wc.insertCSS('mlau-apps{display:none!important}.fi-topbar-ctn,.fi-topbar,[data-desk-nav]{display:none!important}').catch(() => {}); wc.executeJavaScript("document.documentElement.classList.add('in-desk')").catch(() => {}); readSubnav(site.id, wc); setTimeout(() => readSubnav(site.id, wc), 1500); });
   wc.on('did-navigate-in-page', () => setTimeout(() => readSubnav(site.id, wc), 400));
   // En husket side, der ikke findes mere (fx en slettet bolig), sender til sitets forside i stedet for en fejlside
   let restoring = !!state.urls?.[site.id];
@@ -319,6 +324,13 @@ ipcMain.on('home', () => { const s = SITES.find(x => x.id === activeId); s && vi
 ipcMain.on('external', () => { const wc = views.get(activeId)?.webContents; wc && shell.openExternal(wc.getURL()); });
 ipcMain.on('toggle-sidebar', toggleSidebar);
 ipcMain.on('toggle-ella', () => toggleElla());
+// Undermenu-punkt i et site uden links (fx Planings faner): klik på knappen inde i sitet og læs menuen igen
+ipcMain.on('sub-click', (_e, id, sel) => {
+  if (id !== activeId) showSite(id);
+  const v = views.get(id); if (!v) return;
+  v.webContents.executeJavaScript(`(() => { const b = document.querySelector(${JSON.stringify(String(sel))}); if (b) b.click(); })()`).catch(() => {});
+  setTimeout(() => readSubnav(id, v.webContents), 350);
+});
 ipcMain.on('ella-move', (_e, dx, dy) => { const b = ellaBounds(); setEllaRect({ x: b.x + dx, y: b.y + dy, width: b.width, height: b.height }); });
 ipcMain.on('ella-resize', (_e, dw, dh) => { const b = ellaBounds(); setEllaRect({ x: b.x, y: b.y, width: b.width + dw, height: b.height + dh }); });
 ipcMain.on('ella-done', () => { const b = ellaBounds(); const [w, h] = win.getContentSize(); state.ellaRect = { width: b.width, height: b.height, right: w - b.x - b.width, bottom: h - b.y - b.height }; ellaRect = null; saveState(state); });

@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('mlau', {
   installUpdate: () => ipcRenderer.send('update-install'),
   toggleSidebar: () => ipcRenderer.send('toggle-sidebar'),
   toggleElla: () => ipcRenderer.send('toggle-ella'),
+  subClick: (id, sel) => ipcRenderer.send('sub-click', id, sel),
   hover: (on) => ipcRenderer.send('sidebar-hover', !!on),
   on: (ch, fn) => ipcRenderer.on(ch, (_e, d) => fn(d)),
 });

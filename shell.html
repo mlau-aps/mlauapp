@@ -227,7 +227,7 @@
 
   function subEl(s) {
     const box = document.createElement('div'); box.className = 'sub';
-    const link = (it) => { const a = document.createElement('a'); a.textContent = it.label; if (it.badge) { const b = document.createElement('span'); b.className = 'sb'; b.textContent = it.badge; a.appendChild(b); } a.title = it.label; if (it.active) a.className = 'on'; a.onclick = (e) => { e.preventDefault(); mlau.openUpdate(s.id, it.url); }; return a; };
+    const link = (it) => { const a = document.createElement('a'); a.textContent = it.label; if (it.badge) { const b = document.createElement('span'); b.className = 'sb'; b.textContent = it.badge; a.appendChild(b); } a.title = it.label; if (it.active) a.className = 'on'; a.onclick = (e) => { e.preventDefault(); if (it.click) mlau.subClick(s.id, it.click); else mlau.openUpdate(s.id, it.url); }; return a; };
     for (const g of subnav[s.id]) {
       if (!g.label) { g.items.forEach(it => box.appendChild(link(it))); continue; }
       const d = document.createElement('details'); const key = s.id + '|' + g.label;
