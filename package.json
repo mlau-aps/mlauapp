@@ -1,6 +1,6 @@
 {
   "name": "mlau",
-  "version": "1.6.3",
+  "version": "1.6.4",
   "description": "M-Lau Desk – alle M-Lau-sites og al dialog ét sted",
   "main": "main.js",
   "scripts": {
