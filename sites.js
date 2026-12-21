@@ -14,6 +14,7 @@ module.exports = [
     { id: 'housingadmin', name: 'Housing',   url: 'https://login.mlauhousing.dk/admin' },
   ]},
   { group: 'Strategi og data', more: true, items: [
+    { id: 'omsaetning', name: 'Omsætning', url: 'https://drift.mlau.dk/omsaetning.php' },
     { id: 'strategitavle', name: 'Strategitavle', url: 'https://drift.mlau.dk/strategitavle.php' },
     { id: 'datarum',  name: 'Datarum',       url: 'https://login.mlau.dk/datarum' },
     { id: 'sandkasse', name: 'Sandkasse',    url: 'https://login.mlau.dk/sandkasse' },
