@@ -11,6 +11,7 @@ module.exports = [
     { id: 'moveout',  name: 'Moveout',       url: 'https://moveout.mlau.dk' },
     { id: 'radar',    name: 'Radar',         url: 'https://login.mlau.dk/radar' },
     { id: 'housingadmin', name: 'Housing',   url: 'https://login.mlauhousing.dk/admin' },
+    { id: 'boligkort', name: 'Boligkort',    url: 'https://offer.mlau.dk/boligkort.php' },
   ]},
   { group: 'Strategi og data', more: true, items: [
     { id: 'omsaetning', name: 'Omsætning', url: 'https://drift.mlau.dk/omsaetning.php' },
