@@ -6,7 +6,6 @@ module.exports = [
     { id: 'portal',   name: 'Portal',        url: 'https://login.mlau.dk' },
     { id: 'drift',    name: 'Drift',         url: 'https://drift.mlau.dk' },
     { id: 'offer',    name: 'Offer',         url: 'https://offer.mlau.dk' },
-    { id: 'indflytninger', name: 'Indflytninger', url: 'https://offer.mlau.dk/indflytninger.php' },
     { id: 'living',   name: 'Living',        url: 'https://living.mlau.dk/admin' },
     { id: 'planing',  name: 'Planing',       url: 'https://planing.mlau.dk' },
     { id: 'moveout',  name: 'Moveout',       url: 'https://moveout.mlau.dk' },

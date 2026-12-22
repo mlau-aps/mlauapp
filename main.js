@@ -108,6 +108,29 @@ function navState(id) {
 }
 const pushNav = (id) => { if (id === activeId && win) win.webContents.send('nav', navState(id)); };
 
+// Senest brugte sider (Mark 22.12.2026): de 5 sidste sider som små ikoner under frem/tilbage. Samme side kun én gang, nyeste først.
+const RECENT_MAX = 5;
+const recentKey = (u) => { try { const x = new URL(u); return x.origin + x.pathname + x.search; } catch { return String(u); } };
+let recent = (Array.isArray(state.recent) ? state.recent : []).filter(r => r && SITES.some(s => s.id === r.id) && isInApp(r.url)).slice(0, RECENT_MAX);
+const pushRecent = () => { if (win) win.webContents.send('recent', recent); };
+const cleanTitle = (t, site) => { const x = String(t || '').split(/\s+[-–|·]\s+/)[0].trim(); return x && x !== site?.name ? x.slice(0, 60) : ''; };
+let recentT = null;
+function noteRecent(id) {
+  clearTimeout(recentT);
+  recentT = setTimeout(() => {
+    if (id !== activeId) return;
+    const wc = views.get(id)?.webContents; if (!wc || wc.isLoading()) return;
+    const url = wc.getURL(); if (!isInApp(url) || /\/(login|logout|auth)\b/i.test(new URL(url).pathname)) return;
+    const site = SITES.find(s => s.id === id), key = recentKey(url), title = cleanTitle(wc.getTitle(), site);
+    const old = recent.find(r => recentKey(r.url) === key);
+    if (recent[0] && recentKey(recent[0].url) === key && recent[0].id === id) {
+      if (!title || recent[0].title === title) return;
+      recent[0].title = title;
+    } else recent = [{ id, url, title: title || old?.title || '' }, ...recent.filter(r => recentKey(r.url) !== key)].slice(0, RECENT_MAX);
+    state.recent = recent; saveState(state); pushRecent();
+  }, 400);
+}
+
 function siteForUrl(u) {
   // find det site hvis URL bedst matcher (længste præfiks)
   let best = null;
@@ -173,6 +196,7 @@ function createView(site) {
   wc.setWindowOpenHandler(({ url }) => openLink(url, site.id));
   ['did-start-loading', 'did-stop-loading', 'did-navigate', 'did-navigate-in-page', 'page-title-updated']
     .forEach(ev => wc.on(ev, () => pushNav(site.id)));
+  ['did-stop-loading', 'did-navigate-in-page', 'page-title-updated'].forEach(ev => wc.on(ev, () => noteRecent(site.id)));
   wc.on('did-fail-load', (_e, code, desc, url, isMain) => {
     if (isMain && code !== -3) win.webContents.send('error', { id: site.id, desc, url });
   });
@@ -212,6 +236,7 @@ function showSite(id, url, force = false) {
   state.last = id; saveState(state);
   win.webContents.send('active', id);
   pushNav(id);
+  noteRecent(id);
   v.webContents.focus();
 }
 
@@ -311,7 +336,7 @@ function createWindow() {
     saveState(state);
   });
   userCollapsed = !!state.collapsed; narrow = win.getContentSize()[0] < NARROW; sidebarCollapsed = isCollapsed(); curSide = sidebarCollapsed ? RAIL : SIDEBAR;
-  win.webContents.once('did-finish-load', () => { win.webContents.send('collapsed', sidebarCollapsed); showSite(SITES.some(s => s.id === state.last) ? state.last : 'portal'); });
+  win.webContents.once('did-finish-load', () => { win.webContents.send('collapsed', sidebarCollapsed); pushRecent(); showSite(SITES.some(s => s.id === state.last) ? state.last : 'portal'); });
 }
 
 ipcMain.handle('sites', () => GROUPS);
