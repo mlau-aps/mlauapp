@@ -182,6 +182,7 @@
     portal: 'M3 11 12 4l9 7v9h-6v-6H9v6H3z',
     drift: 'M4 19V9M10 19V5M16 19v-7M22 19H2',
     offer: 'M6 3h9l4 4v14H6zM9 12h7M9 16h5',
+    finans: 'M3 17l5-5 4 3 8-9M15 6h5v5M3 21h18',
     boligkort: 'M3 11 12 4l9 7v10H3zM8 13h8M8 17h5',
     living: 'M3 18v-6h18v6M3 18v2M21 18v2M5 12V8h6v4M13 12V8h6v4',
     planing: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4',
@@ -368,7 +369,9 @@
     el.onclick = u.state === 'ready' ? mlau.installUpdate : null;
     if (u.state === 'latest' || u.state === 'error') updHide = setTimeout(() => el.classList.remove('on'), 5000);
   });
-  mlau.sites().then(g => { groups = g; flat = g.flatMap(x => x.items); render(); renderRecent(); });
+  const setSites = (g) => { groups = g; flat = g.flatMap(x => x.items); render(); renderRecent(); };
+  mlau.on('sites', setSites);
+  mlau.sites().then(setSites);
 </script>
 </body>
 </html>

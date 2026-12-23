@@ -7,7 +7,7 @@ const API = 'https://login.mlau.dk/api/';
 const EVERY = 2 * 60 * 1000;
 const OFFER_MSGS = 'https://offer.mlau.dk/beskeder.php';
 
-let ses = null, csrf = '', counts = {}, items = {}, lastSeenLatest = {}, onChange = () => {}, onOpen = () => {}, isActive = () => false;
+let ses = null, csrf = '', counts = {}, items = {}, lastSeenLatest = {}, onChange = () => {}, onOpen = () => {}, isActive = () => false, onAccess = () => {};
 
 async function call(path, body) {
   const opt = { method: body ? 'POST' : 'GET', headers: { Accept: 'application/json' } };
@@ -37,6 +37,8 @@ function publish() {
 }
 
 async function poll() {
+  // Hvilke apps personen har adgang til lige nu (også når en anden logger ind). Uden net bliver menuen stående.
+  try { const me = await call('me'); csrf = me.stage === 'ok' ? me.csrf || '' : ''; onAccess(me.stage === 'ok' ? (me.apps || []).map(a => a.key) : []); } catch {}
   if (!(await ensureCsrf())) { counts = {}; publish(); return; }
   let r;
   try { r = await call('updates'); } catch (e) { if (e.message === '401') csrf = ''; return; }
@@ -82,7 +84,7 @@ async function offerMessages() {
 const NAMES = { offer: 'Offer', drift: 'Drift', onboarding: 'Onboarding', moveout: 'Moveout', planing: 'Planing', datarum: 'Datarum', sandkasse: 'Sandkasse' };
 
 function start(session, opts) {
-  ses = session; onChange = opts.onChange; onOpen = opts.onOpen; isActive = opts.isActive;
+  ses = session; onChange = opts.onChange; onOpen = opts.onOpen; isActive = opts.isActive; onAccess = opts.onAccess || onAccess;
   setTimeout(poll, 8000);
   setInterval(poll, EVERY);
 }

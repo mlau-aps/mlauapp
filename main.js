@@ -15,6 +15,19 @@ const ELLA_URL = 'https://drift.mlau.dk/ella.php';
 const PARTITION = 'persist:mlau'; // fælles session => ét login på login.mlau.dk gælder alle sites
 
 const SITES = GROUPS.flatMap(g => g.items.map(s => ({ ...s, group: g.group })));
+// Punkter med kun: skjules, til login.mlau.dk har bekræftet, at personen har adgangen (huskes til næste start)
+let adgang = [];
+const synlig = (s) => !s.kun || adgang.includes(s.kun);
+const synligeGrupper = () => GROUPS.map(g => ({ ...g, items: g.items.filter(synlig) }));
+function setAdgang(apps) {
+  const ny = [...new Set(GROUPS.flatMap(g => g.items).map(s => s.kun).filter(k => k && apps.includes(k)))];
+  if (ny.join() === adgang.join()) return;
+  adgang = ny; state.adgang = ny;
+  recent = recent.filter(r => synlig(SITES.find(s => s.id === r.id) || {})); state.recent = recent; saveState(state);
+  buildMenu(); if (!win || win.isDestroyed()) return;
+  win.webContents.send('sites', synligeGrupper()); pushRecent();
+  const a = SITES.find(s => s.id === activeId); if (a && !synlig(a)) showSite('portal');
+}
 const IN_APP_HOSTS = [/(^|\.)mlau\.dk$/, /(^|\.)mlauliving\.dk$/, /(^|\.)mlauhousing\.dk$/, /(^|\.)nomadhousing\.dk$/];
 const isInApp = (u) => { try { const h = new URL(u).hostname; return IN_APP_HOSTS.some(r => r.test(h)); } catch { return false; } };
 
@@ -25,6 +38,7 @@ const saveState = (s) => { try { fs.writeFileSync(statePath(), JSON.stringify(s)
 let win, sidebarCollapsed = false, activeId = null;
 const views = new Map(); // id -> WebContentsView
 let state = loadState();
+adgang = Array.isArray(state.adgang) ? state.adgang : [];
 
 function contentBounds(side) {
   const [w, h] = win.getContentSize();
@@ -216,7 +230,7 @@ function createView(site) {
 }
 
 function showSite(id, url, force = false) {
-  const site = SITES.find(s => s.id === id); if (!site) return;
+  const site = SITES.find(s => s.id === id); if (!site || !synlig(site)) return;
   let v = views.get(id);
   if (!v) { v = createView(site); if (force && url) v.webContents.loadURL(url); }
   else if (url) v.webContents.loadURL(url);
@@ -313,7 +327,7 @@ function buildMenu() {
       { type: 'separator' }, { role: 'togglefullscreen', label: 'Fuld skærm' },
       { label: 'Udviklerværktøjer', accelerator: 'Alt+CmdOrCtrl+I', click: () => cur()?.toggleDevTools() },
     ]},
-    { label: 'Sites', submenu: SITES.map((s, i) => ({ label: s.name, accelerator: i < 9 ? `CmdOrCtrl+${i + 1}` : undefined, click: () => showSite(s.id) })) },
+    { label: 'Sites', submenu: SITES.filter(synlig).map((s, i) => ({ label: s.name, accelerator: i < 9 ? `CmdOrCtrl+${i + 1}` : undefined, click: () => showSite(s.id) })) },
     { role: 'windowMenu', label: 'Vindue' },
   ]));
 }
@@ -336,10 +350,10 @@ function createWindow() {
     saveState(state);
   });
   userCollapsed = !!state.collapsed; narrow = win.getContentSize()[0] < NARROW; sidebarCollapsed = isCollapsed(); curSide = sidebarCollapsed ? RAIL : SIDEBAR;
-  win.webContents.once('did-finish-load', () => { win.webContents.send('collapsed', sidebarCollapsed); pushRecent(); showSite(SITES.some(s => s.id === state.last) ? state.last : 'portal'); });
+  win.webContents.once('did-finish-load', () => { win.webContents.send('collapsed', sidebarCollapsed); pushRecent(); showSite(SITES.some(s => s.id === state.last && synlig(s)) ? state.last : 'portal'); });
 }
 
-ipcMain.handle('sites', () => GROUPS);
+ipcMain.handle('sites', () => synligeGrupper());
 ipcMain.on('show', (_e, id) => showSite(id));
 ipcMain.on('open-update', (_e, id, url) => { if (typeof url === 'string' && isInApp(url)) showSite(id, url); else showSite(id); });
 ipcMain.on('back', () => views.get(activeId)?.webContents.navigationHistory.goBack());
@@ -387,6 +401,7 @@ app.whenReady().then(() => {
   createWindow();
   updater.start((st) => win && !win.isDestroyed() && win.webContents.send('update', st));
   updates.start(ses, {
+    onAccess: setAdgang,
     onChange: (c) => win && !win.isDestroyed() && win.webContents.send('badges', c),
     onOpen: (key, url) => { if (!win || win.isDestroyed()) createWindow(); win.show(); showSite(key, url); },
     isActive: (key) => key === activeId && !!win && !win.isDestroyed() && win.isFocused(),

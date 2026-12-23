@@ -12,6 +12,8 @@ module.exports = [
     { id: 'radar',    name: 'Radar',         url: 'https://login.mlau.dk/radar' },
     { id: 'housingadmin', name: 'Housing',   url: 'https://login.mlauhousing.dk/admin' },
     { id: 'boligkort', name: 'Boligkort',    url: 'https://offer.mlau.dk/boligkort.php' },
+    // kun: vises kun for den, der har adgangen på login.mlau.dk (siden selv er også låst)
+    { id: 'finans',   name: 'Finans',        url: 'https://integration.mlau.dk/finans', kun: 'finans' },
   ]},
   { group: 'Strategi og data', more: true, items: [
     { id: 'omsaetning', name: 'Omsætning', url: 'https://drift.mlau.dk/omsaetning.php' },
